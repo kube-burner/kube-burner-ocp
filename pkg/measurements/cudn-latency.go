@@ -36,7 +36,15 @@ import (
 const (
 	cudnLatencyMeasurementName      = "cudnLatencyMeasurement"
 	cudnLatencyQuantilesMeasurement = "cudnLatencyQuantilesMeasurement"
-	cudnReadyConditionType          = "NetworkAllocationSucceeded"
+	// conditionTypeNetworkCreated is True when the UDN controller created the
+	// NetworkAttachmentDefinition. Readiness signal for both Layer2 and Layer3.
+	conditionTypeNetworkCreated = "NetworkCreated"
+	// conditionTypeNetworkAllocationSucceeded is True when node allocation
+	// finished for all synced nodes. For Layer3 (per-node subnets) it follows
+	// NetworkCreated; for Layer2 ovn-k allocates only network IDs/tunnel keys
+	// at controller init, so it transitions together with NetworkCreated and
+	// carries no additional signal beyond it.
+	conditionTypeNetworkAllocationSucceeded = "NetworkAllocationSucceeded"
 )
 
 var (
@@ -55,6 +63,8 @@ type cudnMetric struct {
 	JobName                           string    `json:"jobName,omitempty"`
 	Name                              string    `json:"cudnName"`
 	Metadata                          any       `json:"metadata,omitempty"`
+	Topology                          string    `json:"topology,omitempty"`
+	NetworkCreatedLatency             int       `json:"networkCreatedLatency"`
 	NetworkAllocationSucceededLatency int       `json:"networkAllocLatency"`
 }
 
@@ -99,62 +109,77 @@ func (c *cudnLatency) handleAdd(obj any) {
 		return
 	}
 
-	// Check if NetworkAllocationSucceeded is already True at creation time
-	if transitionTime, ok := getNetworkAllocTransitionTime(cudn); ok {
-		latency := transitionTime.Sub(t).Milliseconds()
-		log.Debugf("CUDN %s already has NetworkAllocationSucceeded=True, latency: %dms", cudnName, latency)
-		c.Metrics.LoadOrStore(cudnName, cudnMetric{
-			Name:                              cudnName,
-			Timestamp:                         t.UTC(),
-			MetricName:                        cudnLatencyMeasurementName,
-			UUID:                              c.Uuid,
-			Metadata:                          c.Metadata,
-			JobName:                           c.JobConfig.Name,
-			NetworkAllocationSucceededLatency: int(latency),
-		})
-		return
-	}
-
-	// Store creation timestamp, latency will be computed on update
-	c.Metrics.LoadOrStore(cudnName, cudnMetric{
+	// Store creation timestamp; latencies start pending and are filled in as
+	// conditions transition (or immediately, if the informer delivered an
+	// object that was already ready).
+	m := cudnMetric{
 		Name:                              cudnName,
 		Timestamp:                         t.UTC(),
 		MetricName:                        cudnLatencyMeasurementName,
 		UUID:                              c.Uuid,
 		Metadata:                          c.Metadata,
 		JobName:                           c.JobConfig.Name,
+		Topology:                          cudnTopology(cudn),
+		NetworkCreatedLatency:             -1, // Not yet ready
 		NetworkAllocationSucceededLatency: -1, // Not yet ready
-	})
-	log.Debugf("CUDN %s created at %v, waiting for NetworkAllocationSucceeded", cudnName, t.UTC())
+	}
+	stored, _ := c.Metrics.LoadOrStore(cudnName, m)
+	c.fillTransitionTimes(cudn, stored.(cudnMetric))
+	log.Debugf("CUDN %s (%s) created at %v, waiting for NetworkCreated", cudnName, m.Topology, t.UTC())
 }
 
 func (c *cudnLatency) handleUpdate(oldObj, newObj any) {
 	cudn := newObj.(*unstructured.Unstructured)
 	cudnName, _, _ := unstructured.NestedString(cudn.UnstructuredContent(), "metadata", "name")
 
-	transitionTime, succeeded := getNetworkAllocTransitionTime(cudn)
-	if !succeeded {
-		return
-	}
-
 	val, ok := c.Metrics.Load(cudnName)
 	if !ok {
 		return
 	}
 	m := val.(cudnMetric)
-	if m.NetworkAllocationSucceededLatency >= 0 {
-		return // Already recorded
+	if m.NetworkCreatedLatency >= 0 && m.NetworkAllocationSucceededLatency >= 0 {
+		return // both latencies already recorded
 	}
-
-	latency := transitionTime.Sub(m.Timestamp).Milliseconds()
-	m.NetworkAllocationSucceededLatency = int(latency)
-	c.Metrics.Store(cudnName, m)
-	log.Debugf("CUDN %s NetworkAllocationSucceeded after %dms", cudnName, latency)
+	c.fillTransitionTimes(cudn, m)
 }
 
-// getNetworkAllocTransitionTime returns the lastTransitionTime of the
-// NetworkAllocationSucceeded=True condition, and true if found.
-func getNetworkAllocTransitionTime(cudn *unstructured.Unstructured) (time.Time, bool) {
+// fillTransitionTimes fills the pending latency fields of m from the
+// transition times of the CUDN conditions:
+//
+//   - NetworkCreated (both topologies): creation -> NAD created
+//   - NetworkAllocationSucceeded (both topologies): creation -> node
+//     allocation finished. For Layer2 this transitions together with
+//     NetworkCreated; for Layer3 it happens once all node subnets are
+//     allocated.
+//
+// The updated metric is stored back; pending (-1) fields are left untouched.
+func (c *cudnLatency) fillTransitionTimes(cudn *unstructured.Unstructured, m cudnMetric) {
+	if m.NetworkCreatedLatency < 0 {
+		if t, ok := getConditionTransitionTime(cudn, conditionTypeNetworkCreated); ok {
+			latency := t.Sub(m.Timestamp).Milliseconds()
+			m.NetworkCreatedLatency = int(latency)
+			log.Debugf("CUDN %s NetworkCreated after %dms", m.Name, latency)
+		}
+	}
+	if m.NetworkAllocationSucceededLatency < 0 {
+		if t, ok := getConditionTransitionTime(cudn, conditionTypeNetworkAllocationSucceeded); ok {
+			latency := t.Sub(m.Timestamp).Milliseconds()
+			m.NetworkAllocationSucceededLatency = int(latency)
+			log.Debugf("CUDN %s NetworkAllocationSucceeded after %dms", m.Name, latency)
+		}
+	}
+	c.Metrics.Store(m.Name, m)
+}
+
+// cudnTopology returns spec.network.topology ("" when unset).
+func cudnTopology(cudn *unstructured.Unstructured) string {
+	topology, _, _ := unstructured.NestedString(cudn.UnstructuredContent(), "spec", "network", "topology")
+	return topology
+}
+
+// getConditionTransitionTime returns the lastTransitionTime of the given
+// True status condition, and true if found.
+func getConditionTransitionTime(cudn *unstructured.Unstructured, condType string) (time.Time, bool) {
 	conditions, found, err := unstructured.NestedSlice(cudn.UnstructuredContent(), "status", "conditions")
 	if err != nil || !found {
 		return time.Time{}, false
@@ -164,15 +189,15 @@ func getNetworkAllocTransitionTime(cudn *unstructured.Unstructured) (time.Time, 
 		if !ok {
 			continue
 		}
-		condType, _, _ := unstructured.NestedString(condition, "type")
+		condTypeField, _, _ := unstructured.NestedString(condition, "type")
 		condStatus, _, _ := unstructured.NestedString(condition, "status")
-		if condType == cudnReadyConditionType && condStatus == conditionStatusTrue {
+		if condTypeField == condType && condStatus == conditionStatusTrue {
 			ltt, _, _ := unstructured.NestedString(condition, "lastTransitionTime")
 			if t, err := time.Parse(time.RFC3339, ltt); err == nil {
 				return t, true
 			}
 			// Fall back to current time if lastTransitionTime is missing
-			log.Warnf("CUDN %s: NetworkAllocationSucceeded=True but missing lastTransitionTime, using current time", cudn.GetName())
+			log.Warnf("CUDN %s: %s=True but missing lastTransitionTime, using current time", cudn.GetName(), condType)
 			return time.Now().UTC(), true
 		}
 	}
@@ -231,6 +256,7 @@ func (c *cudnLatency) normalizeMetrics() float64 {
 func (c *cudnLatency) getLatency(normLatency any) map[string]float64 {
 	m := normLatency.(cudnMetric)
 	return map[string]float64{
+		"NetworkCreatedLatency":             float64(m.NetworkCreatedLatency),
 		"NetworkAllocationSucceededLatency": float64(m.NetworkAllocationSucceededLatency),
 	}
 }
