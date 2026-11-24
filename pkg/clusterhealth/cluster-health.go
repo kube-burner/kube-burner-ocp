@@ -65,13 +65,17 @@ func ClusterHealthCheck(ignoreHealthCheck bool, microShift bool) {
 	clientSet, restConfig := kubeClientProvider.ClientSet(0, 0)
 	if microShift {
 		log.Infof("MicroShift detected; skipping ClusterOperator health checks")
-		if util.ClusterHealthyVanillaK8s(clientSet) {
-			log.Infof("Cluster is Healthy")
-		} else if ignoreHealthCheck {
-			log.Warn("Cluster is Unhealthy, continuing execution")
-		} else {
-			log.Fatal("Cluster is Unhealthy")
-		}
+		checkVanillaClusterHealth(clientSet, ignoreHealthCheck)
+		return
+	}
+	// KinD and other upstream Kubernetes clusters do not expose the
+	// config.openshift.io API. The OpenShift client can be constructed from a
+	// Kubernetes REST config, but listing ClusterOperators then exits the
+	// process when that API is absent. Run only the generic Kubernetes health
+	// check on those clusters.
+	if !hasOpenShiftAPI(clientSet) {
+		log.Infof("OpenShift API not detected; skipping ClusterOperator health checks")
+		checkVanillaClusterHealth(clientSet, ignoreHealthCheck)
 		return
 	}
 	openshiftClientset, err := versioned.NewForConfig(restConfig)
@@ -87,6 +91,32 @@ func ClusterHealthCheck(ignoreHealthCheck bool, microShift bool) {
 			log.Fatal("Cluster is Unhealthy")
 		}
 	}
+}
+
+func checkVanillaClusterHealth(clientset kubernetes.Interface, ignoreHealthCheck bool) {
+	if util.ClusterHealthyVanillaK8s(clientset) {
+		log.Infof("Cluster is Healthy")
+	} else if ignoreHealthCheck {
+		log.Warn("Cluster is Unhealthy, continuing execution")
+	} else {
+		log.Fatal("Cluster is Unhealthy")
+	}
+}
+
+func hasOpenShiftAPI(clientset kubernetes.Interface) bool {
+	groups, err := clientset.Discovery().ServerGroups()
+	if err != nil {
+		// Preserve the existing strict behavior when API discovery itself fails;
+		// the caller will surface the more specific OpenShift client error.
+		log.Warnf("error discovering API groups: %v", err)
+		return true
+	}
+	for _, group := range groups.Groups {
+		if group.Name == "config.openshift.io" {
+			return true
+		}
+	}
+	return false
 }
 
 func isClusterHealthy(clientset kubernetes.Interface, openshiftClientset *versioned.Clientset) bool {

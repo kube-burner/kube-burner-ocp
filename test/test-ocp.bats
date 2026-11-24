@@ -178,9 +178,19 @@ teardown_file() {
   fi
 
   run_cmd ${KUBE_BURNER_OCP} krkn-crd-scale --iterations=1 --namespace=krkn-operator-system --local-indexing --alerting=false --uuid=${UUID}
-  check_file_list \
+  check_nonempty_file_list \
     collected-metrics-${UUID}/jobSummary.json \
-    collected-metrics-${UUID}/krknCRDRequestP99Seconds.json
+    collected-metrics-${UUID}/krknControllerReconcileTotal.json \
+    collected-metrics-${UUID}/krknCRDRequestP99Seconds.json \
+    collected-metrics-${UUID}/krknOperatorContainerCPUSecondsRate.json \
+    collected-metrics-${UUID}/krknOperatorContainerMemoryWorkingSetBytes.json
+
+  local selector="kube-burner.io/job=krkn-crd-scale,kube-burner.io/uuid=${UUID}"
+  verify_object_count krkncategories 0 krkn-operator-system "${selector}"
+  verify_object_count krknusers 0 krkn-operator-system "${selector}"
+  verify_object_count krknusergroups 0 krkn-operator-system "${selector}"
+  verify_object_count krknoperatortargetproviderconfigs 0 krkn-operator-system "${selector}"
+  verify_object_count secret 0 krkn-operator-system "${selector}"
 }
 
 # bats test_tags=workload:virt-density

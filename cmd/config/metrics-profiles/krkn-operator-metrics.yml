@@ -1,24 +1,24 @@
 # Prometheus queries for the Krkn operator CRD scale workload.
 
 # Krkn controller reconciliation totals and outcomes.
-- query: sum(controller_runtime_reconcile_total{namespace="{{.NAMESPACE}}",job=~".*krkn.*operator.*",controller=~"krkn.*"}) by (controller, result)
+- query: sum(controller_runtime_reconcile_total{namespace="{{.NAMESPACE}}"}) by (controller, result)
   metricName: krknControllerReconcileTotal
   instant: true
 
-- query: sum(rate(controller_runtime_reconcile_total{namespace="{{.NAMESPACE}}",job=~".*krkn.*operator.*",controller=~"krkn.*",result="success"}[5m])) by (controller)
+- query: sum(rate(controller_runtime_reconcile_total{namespace="{{.NAMESPACE}}",result="success"}[5m])) by (controller)
   metricName: krknControllerReconcileSuccessRate
 
-- query: sum(rate(controller_runtime_reconcile_errors_total{namespace="{{.NAMESPACE}}",job=~".*krkn.*operator.*",controller=~"krkn.*"}[5m])) by (controller)
+- query: sum(rate(controller_runtime_reconcile_errors_total{namespace="{{.NAMESPACE}}"}[5m])) by (controller)
   metricName: krknControllerReconcileErrorRate
 
-- query: histogram_quantile(0.99, sum(rate(controller_runtime_reconcile_time_seconds_bucket{namespace="{{.NAMESPACE}}",job=~".*krkn.*operator.*",controller=~"krkn.*"}[5m])) by (controller, le))
+- query: histogram_quantile(0.99, sum(rate(controller_runtime_reconcile_time_seconds_bucket{namespace="{{.NAMESPACE}}"}[5m])) by (controller, le))
   metricName: krknControllerReconcileP99Seconds
 
-- query: sum(controller_runtime_active_workers{namespace="{{.NAMESPACE}}",job=~".*krkn.*operator.*",controller=~"krkn.*"}) by (controller)
+- query: sum(controller_runtime_active_workers{namespace="{{.NAMESPACE}}"}) by (controller)
   metricName: krknControllerActiveWorkers
   instant: true
 
-- query: sum(controller_runtime_max_concurrent_reconciles{namespace="{{.NAMESPACE}}",job=~".*krkn.*operator.*",controller=~"krkn.*"}) by (controller)
+- query: sum(controller_runtime_max_concurrent_reconciles{namespace="{{.NAMESPACE}}"}) by (controller)
   metricName: krknControllerMaxConcurrentReconciles
   instant: true
 
@@ -42,21 +42,21 @@
   metricName: krknCRDRequestP99Seconds
 
 # Operator process and container resource usage.
-- query: sum(rate(process_cpu_seconds_total{namespace="{{.NAMESPACE}}",job=~".*krkn.*operator.*"}[5m])) by (job)
+- query: sum(rate(process_cpu_seconds_total{namespace="{{.NAMESPACE}}"}[5m])) by (pod)
   metricName: krknOperatorCPUSecondsRate
 
-- query: sum(process_resident_memory_bytes{namespace="{{.NAMESPACE}}",job=~".*krkn.*operator.*"}) by (job)
+- query: sum(process_resident_memory_bytes{namespace="{{.NAMESPACE}}"}) by (pod)
   metricName: krknOperatorResidentMemoryBytes
   instant: true
 
-- query: sum(go_goroutines{namespace="{{.NAMESPACE}}",job=~".*krkn.*operator.*"}) by (job)
+- query: sum(go_goroutines{namespace="{{.NAMESPACE}}"}) by (pod)
   metricName: krknOperatorGoroutines
   instant: true
 
-- query: sum(rate(container_cpu_usage_seconds_total{namespace="{{.NAMESPACE}}",pod=~"krkn-operator.*",container!="POD",image!=""}[5m])) by (pod, container)
+- query: sum(rate(container_cpu_usage_seconds_total{namespace="{{.NAMESPACE}}",pod=~"krkn-operator-operator.*",container!="POD",image!=""}[5m])) by (pod, container)
   metricName: krknOperatorContainerCPUSecondsRate
 
-- query: sum(container_memory_working_set_bytes{namespace="{{.NAMESPACE}}",pod=~"krkn-operator.*",container!="POD",image!=""}) by (pod, container)
+- query: sum(container_memory_working_set_bytes{namespace="{{.NAMESPACE}}",pod=~"krkn-operator-operator.*",container!="POD",image!=""}) by (pod, container)
   metricName: krknOperatorContainerMemoryWorkingSetBytes
   instant: true
 

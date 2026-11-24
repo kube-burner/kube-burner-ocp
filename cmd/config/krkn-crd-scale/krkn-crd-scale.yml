@@ -42,6 +42,8 @@ jobs:
 
       - objectTemplate: password-secret.yml
         replicas: {{.USER_REPLICAS}}
+        inputVars:
+          PASSWORD_HASH: "{{.PASSWORD_HASH}}"
 
       - objectTemplate: user.yml
         replicas: {{.USER_REPLICAS}}
@@ -56,4 +58,43 @@ jobs:
           customStatusPaths:
             - key: '(.status.status)'
               value: "Completed"
+{{ end }}
+{{ if .GC }}
+
+  # The operator namespace already exists, so global GC cannot remove these
+  # namespaced objects through namespace cleanup. Delete only this run's
+  # labeled resources instead.
+  - name: krkn-crd-scale-cleanup
+    jobType: delete
+    namespace: {{.NAMESPACE}}
+    waitForDeletion: true
+    qps: {{.QPS}}
+    burst: {{.BURST}}
+    skipIndexing: true
+    objects:
+      - kind: KrknCategory
+        apiVersion: krkn.krkn-chaos.dev/v1alpha1
+        labelSelector:
+          kube-burner.io/job: krkn-crd-scale
+          kube-burner.io/uuid: "{{.UUID}}"
+      - kind: KrknUser
+        apiVersion: krkn.krkn-chaos.dev/v1alpha1
+        labelSelector:
+          kube-burner.io/job: krkn-crd-scale
+          kube-burner.io/uuid: "{{.UUID}}"
+      - kind: KrknUserGroup
+        apiVersion: krkn.krkn-chaos.dev/v1alpha1
+        labelSelector:
+          kube-burner.io/job: krkn-crd-scale
+          kube-burner.io/uuid: "{{.UUID}}"
+      - kind: KrknOperatorTargetProviderConfig
+        apiVersion: krkn.krkn-chaos.dev/v1alpha1
+        labelSelector:
+          kube-burner.io/job: krkn-crd-scale
+          kube-burner.io/uuid: "{{.UUID}}"
+      - kind: Secret
+        apiVersion: v1
+        labelSelector:
+          kube-burner.io/job: krkn-crd-scale
+          kube-burner.io/uuid: "{{.UUID}}"
 {{ end }}

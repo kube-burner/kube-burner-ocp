@@ -19,10 +19,25 @@ import (
 	"strconv"
 	"time"
 
+	uid "github.com/google/uuid"
 	"github.com/kube-burner/kube-burner/v2/pkg/config"
 	"github.com/kube-burner/kube-burner/v2/pkg/workloads"
 	"github.com/spf13/cobra"
+	"golang.org/x/crypto/bcrypt"
 )
+
+func generateKrknPasswordHash() (string, error) {
+	// The Krkn operator expects a bcrypt hash in the password Secret. Generate
+	// the one-time fixture password in memory and only pass its hash to the
+	// rendered Secret; the plaintext is never placed in the workload config or
+	// logged.
+	password := uid.NewString()
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return "", err
+	}
+	return string(hash), nil
+}
 
 // NewKrknCrdScale holds the Krkn CRD scale workload.
 func NewKrknCrdScale(wh *workloads.WorkloadHelper) *cobra.Command {
@@ -40,6 +55,12 @@ func NewKrknCrdScale(wh *workloads.WorkloadHelper) *cobra.Command {
 		Short:        "Runs the Krkn operator CRD scale workload",
 		SilenceUsage: true,
 		Run: func(cmd *cobra.Command, args []string) {
+			passwordHash, err := generateKrknPasswordHash()
+			if err != nil {
+				cmd.PrintErrf("failed to generate Krkn fixture password hash: %v\n", err)
+				rc = 1
+				return
+			}
 			setMetrics(cmd, metricsProfiles)
 			_ = os.Setenv("NAMESPACE", namespace)
 			_ = os.Setenv("RECONCILE_P99_THRESHOLD", strconv.FormatFloat(reconcileP99Threshold.Seconds(), 'f', -1, 64))
@@ -49,6 +70,7 @@ func NewKrknCrdScale(wh *workloads.WorkloadHelper) *cobra.Command {
 			AdditionalVars["USER_REPLICAS"] = userReplicas
 			AdditionalVars["USER_GROUP_REPLICAS"] = userGroupReplicas
 			AdditionalVars["PROVIDER_CONFIG_REPLICAS"] = providerConfigReplicas
+			AdditionalVars["PASSWORD_HASH"] = passwordHash
 			AdditionalVars["CHURN_CYCLES"] = churnCycles
 			AdditionalVars["CHURN_DURATION"] = churnDuration
 			AdditionalVars["CHURN_DELAY"] = churnDelay

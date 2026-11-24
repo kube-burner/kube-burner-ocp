@@ -101,6 +101,20 @@ check_file_list() {
   return 0
 }
 
+check_nonempty_file_list() {
+  for f in "${@}"; do
+    if ! check_file_list "${f}"; then
+      return 1
+    fi
+    if ! jq -e 'type == "array" and length > 0 and .[0].metricName != null' "${f}" >/dev/null; then
+      echo "File ${f} is empty"
+      jq . "${f}"
+      return 1
+    fi
+  done
+  return 0
+}
+
 print_events() {
   kubectl get events --sort-by='.lastTimestamp' -A
 }
