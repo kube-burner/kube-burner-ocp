@@ -1,0 +1,59 @@
+---
+global:
+  gc: {{.GC}}
+  gcMetrics: {{.GC_METRICS}}
+  deletionStrategy: {{.DELETION_STRATEGY}}
+
+metricsEndpoints:
+{{ if .ES_SERVER }}
+  - metrics: [{{.METRICS}}]
+    alerts: [{{.ALERTS}}]
+    indexer:
+      esServers: ["{{.ES_SERVER}}"]
+      insecureSkipVerify: true
+      defaultIndex: {{.ES_INDEX}}
+      type: opensearch
+{{ end }}
+{{ if .LOCAL_INDEXING }}
+  - metrics: [{{.METRICS}}]
+    alerts: [{{.ALERTS}}]
+    indexer:
+      type: local
+      metricsDirectory: collected-metrics-{{.UUID}}
+{{ end }}
+
+jobs:
+  - name: krkn-crd-scale
+    jobIterations: {{.JOB_ITERATIONS}}
+    qps: {{.QPS}}
+    burst: {{.BURST}}
+    namespacedIterations: false
+    waitWhenFinished: true
+    namespace: {{.NAMESPACE}}
+    churnConfig:
+      cycles: {{.CHURN_CYCLES}}
+      duration: {{.CHURN_DURATION}}
+      percent: {{.CHURN_PERCENT}}
+      delay: {{.CHURN_DELAY}}
+      mode: {{.CHURN_MODE}}
+    objects:
+      - objectTemplate: category.yml
+        replicas: {{.CATEGORY_REPLICAS}}
+
+      - objectTemplate: password-secret.yml
+        replicas: {{.USER_REPLICAS}}
+
+      - objectTemplate: user.yml
+        replicas: {{.USER_REPLICAS}}
+
+      - objectTemplate: user-group.yml
+        replicas: {{.USER_GROUP_REPLICAS}}
+
+      - objectTemplate: provider-config.yml
+        replicas: {{.PROVIDER_CONFIG_REPLICAS}}
+{{ if .WAIT_FOR_CONVERGENCE }}
+        waitOptions:
+          customStatusPaths:
+            - key: '(.status.status)'
+              value: "Completed"
+{{ end }}
