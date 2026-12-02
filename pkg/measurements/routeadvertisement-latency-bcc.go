@@ -341,7 +341,10 @@ func (r *raLatencyBCC) routeServerWorker(baselineReadCh chan<- error, routeTable
 		select {
 		case <-ticker.C:
 			if r.routeServerPending() {
-				read(false)
+				if err := read(false); isNoPeersError(err) {
+					log.Infof("Stopping route server polling: %v", err)
+					return
+				}
 			}
 		case <-r.doneCh:
 			return
@@ -924,4 +927,9 @@ func (r *raLatencyBCC) getLatency(normLatency any) map[string]float64 {
 
 func (r *raLatencyBCC) IsCompatible() bool {
 	return slices.Contains(supportedRaLatencyBCCJobTypes, r.JobConfig.JobType)
+}
+
+// isNoPeersError checks if an error indicates all BGP peers have been removed.
+func isNoPeersError(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "no BGP peers available")
 }

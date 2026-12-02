@@ -129,8 +129,6 @@ func NewUdnBgpBCC(wh *workloads.WorkloadHelper, variant string) *cobra.Command {
 		Run: func(cmd *cobra.Command, args []string) {
 			setMetrics(cmd, metricsProfiles)
 			AdditionalVars["JOB_ITERATIONS"] = iterations
-			// pod.yml only adds the udp-echo container when pods are probed over UDP
-			AdditionalVars["PING_PROTOCOL"] = string(pingProtocol)
 
 			wh.SetMeasurements(map[string]kubeburnermeasurements.NewMeasurementFactory{
 				"raLatencyBCC": measurements.NewRaLatencyBCCMeasurementFactory(routeProvider, time.Duration(pingIntervalMs)*time.Millisecond, pingProtocol),

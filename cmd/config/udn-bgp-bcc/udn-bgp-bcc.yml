@@ -35,8 +35,6 @@ jobs:
     objects:
       - objectTemplate: namespace.yml
         replicas: 1
-      - objectTemplate: configmap.yml
-        replicas: 1
 
   - name: udn-bgp-bcc-create-bgp-routing
     jobIterations: {{.JOB_ITERATIONS}}
