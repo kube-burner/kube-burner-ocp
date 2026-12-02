@@ -105,6 +105,7 @@ func NewClusterDensity(wh *workloads.WorkloadHelper, variant string) *cobra.Comm
 			}
 			AdditionalVars["JOB_ITERATIONS"] = iterations
 			AdditionalVars["NODE_SELECTOR"] = string(nodeSelectorJson)
+			AdditionalVars["PRELOAD_NODE_LABELS"] = getNodeLabelsJSON(selector)
 			if pprofKubelet {
 				pprofOpts.components = append(pprofOpts.components, pprofComponentKubelet)
 			}
