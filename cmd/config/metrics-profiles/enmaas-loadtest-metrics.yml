@@ -1,0 +1,157 @@
+# EnMaaS gateway load test — cluster monitoring (Thanos) metrics
+#
+# Everything here comes from the stock openshift-monitoring stack: cAdvisor,
+# kube-state-metrics, node-exporter and the ingress router's HAProxy exporter.
+# No ServiceMonitor and no user workload monitoring is required, so every
+# query returns data on an unmodified cluster.
+#
+# The gateway's own request metrics (praxis_*, maas_api_*, metering_*) are
+# NOT in Thanos — they are scraped by the separate Prometheus in the
+# enmaas-monitoring namespace. Those live in enmaas-gateway-metrics.yml and
+# are collected through --metrics-endpoint; see docs/enmaas-app-sre/.
+
+# ---------------------------------------------------------------------------
+# Request path as the ingress router sees it (HAProxy, openshift-ingress)
+#
+# Every EnMaaS API route is named ai-gateway*; the dashboard-* routes serve
+# the console and are deliberately excluded. haproxy_backend_* is reported
+# once per router pod, so rates sum across routers and latencies average.
+# ---------------------------------------------------------------------------
+
+- query: sum(rate(haproxy_backend_http_responses_total{exported_namespace="enmaas", route=~"ai-gateway.*"}[2m])) by (route, code)
+  metricName: enmaasRouteResponseRate
+
+- query: sum(haproxy_backend_http_responses_total{exported_namespace="enmaas", route=~"ai-gateway.*"}) by (route, code)
+  metricName: enmaasRouteResponseCount
+  instant: true
+
+- query: avg(haproxy_backend_http_average_response_latency_milliseconds{exported_namespace="enmaas", route=~"ai-gateway.*"}) by (route)
+  metricName: enmaasRouteResponseLatencyAvg
+
+- query: avg(haproxy_backend_http_average_connect_latency_milliseconds{exported_namespace="enmaas", route=~"ai-gateway.*"}) by (route)
+  metricName: enmaasRouteConnectLatencyAvg
+
+- query: avg(haproxy_backend_http_average_queue_latency_milliseconds{exported_namespace="enmaas", route=~"ai-gateway.*"}) by (route)
+  metricName: enmaasRouteQueueLatencyAvg
+
+- query: sum(haproxy_backend_current_sessions{exported_namespace="enmaas", route=~"ai-gateway.*"}) by (route)
+  metricName: enmaasRouteCurrentSessions
+
+- query: sum(haproxy_backend_current_queue{exported_namespace="enmaas", route=~"ai-gateway.*"}) by (route)
+  metricName: enmaasRouteCurrentQueue
+
+- query: sum(rate(haproxy_backend_connection_errors_total{exported_namespace="enmaas", route=~"ai-gateway.*"}[2m])) by (route)
+  metricName: enmaasRouteConnectionErrorRate
+
+- query: sum(rate(haproxy_backend_response_errors_total{exported_namespace="enmaas", route=~"ai-gateway.*"}[2m])) by (route)
+  metricName: enmaasRouteResponseErrorRate
+
+- query: sum(rate(haproxy_backend_bytes_in_total{exported_namespace="enmaas", route=~"ai-gateway.*"}[2m])) by (route)
+  metricName: enmaasRouteBytesInRate
+
+- query: sum(rate(haproxy_backend_bytes_out_total{exported_namespace="enmaas", route=~"ai-gateway.*"}[2m])) by (route)
+  metricName: enmaasRouteBytesOutRate
+
+# Healthy backend endpoints behind each route: a drop here during a run means
+# the gateway pods, not the load generator, gave up.
+- query: sum(haproxy_server_up{exported_namespace="enmaas", route=~"ai-gateway.*"}) by (route)
+  metricName: enmaasRouteBackendServersUp
+
+# ---------------------------------------------------------------------------
+# Ingress router pods — confirms the router was not the bottleneck
+# ---------------------------------------------------------------------------
+
+- query: sum(irate(container_cpu_usage_seconds_total{name!="", container!="POD", namespace="openshift-ingress", pod=~"router-default.*"}[2m]) * 100) by (container, pod, namespace)
+  metricName: enmaasRouterContainerCPU
+
+- query: sum(container_memory_rss{name!="", container!="POD", namespace="openshift-ingress", pod=~"router-default.*"}) by (container, pod, namespace)
+  metricName: enmaasRouterContainerMemory
+
+- query: sum(irate(container_network_receive_bytes_total{namespace="openshift-ingress", pod=~"router-default.*"}[2m])) by (pod, namespace)
+  metricName: enmaasRouterNetworkReceiveRate
+
+- query: sum(irate(container_network_transmit_bytes_total{namespace="openshift-ingress", pod=~"router-default.*"}[2m])) by (pod, namespace)
+  metricName: enmaasRouterNetworkTransmitRate
+
+# ---------------------------------------------------------------------------
+# EnMaaS gateway plane — praxis (the gateway), maas-api (keys),
+# metering-service (quota and usage)
+# ---------------------------------------------------------------------------
+
+- query: sum(irate(container_cpu_usage_seconds_total{name!="", container!="POD", namespace="enmaas", pod=~"praxis.*|maas-api.*|metering-service.*"}[2m]) * 100) by (container, pod, namespace)
+  metricName: enmaasGatewayContainerCPU
+
+- query: sum(container_memory_rss{name!="", container!="POD", namespace="enmaas", pod=~"praxis.*|maas-api.*|metering-service.*"}) by (container, pod, namespace)
+  metricName: enmaasGatewayContainerMemory
+
+# Working set is what the kubelet evicts and the OOM killer acts on, so it is
+# the number to compare against the limit, not RSS.
+- query: sum(container_memory_working_set_bytes{name!="", container!="POD", namespace="enmaas", pod=~"praxis.*|maas-api.*|metering-service.*"}) by (container, pod, namespace)
+  metricName: enmaasGatewayContainerWorkingSet
+
+- query: max(container_spec_memory_limit_bytes{container!="POD", namespace="enmaas", pod=~"praxis.*|maas-api.*|metering-service.*"}) by (container)
+  metricName: enmaasGatewayContainerMemoryLimit
+  instant: true
+
+- query: sum(irate(container_network_receive_bytes_total{namespace="enmaas", pod=~"praxis.*|maas-api.*|metering-service.*"}[2m])) by (pod, namespace)
+  metricName: enmaasGatewayNetworkReceiveRate
+
+- query: sum(irate(container_network_transmit_bytes_total{namespace="enmaas", pod=~"praxis.*|maas-api.*|metering-service.*"}[2m])) by (pod, namespace)
+  metricName: enmaasGatewayNetworkTransmitRate
+
+# Throttling means the CPU limit, not the gateway code, is capping throughput.
+- query: sum(rate(container_cpu_cfs_throttled_periods_total{namespace="enmaas", container!="POD", container!="", pod=~"praxis.*|maas-api.*|metering-service.*"}[2m])) by (container, pod)
+  metricName: enmaasGatewayCPUThrottling
+
+- query: sum(kube_deployment_status_replicas_available{namespace="enmaas"}) by (deployment)
+  metricName: enmaasGatewayAvailableReplicas
+
+- query: sum(kube_pod_container_status_restarts_total{namespace="enmaas"}) by (pod, container)
+  metricName: enmaasGatewayPodRestarts
+  instant: true
+
+# ---------------------------------------------------------------------------
+# Postgres behind the gateway (CloudNativePG cluster "aigateway-pg")
+# ---------------------------------------------------------------------------
+
+- query: sum(irate(container_cpu_usage_seconds_total{name!="", container!="POD", namespace="enmaas", pod=~"aigateway-pg.*"}[2m]) * 100) by (container, pod, namespace)
+  metricName: enmaasPostgresContainerCPU
+
+- query: sum(container_memory_rss{name!="", container!="POD", namespace="enmaas", pod=~"aigateway-pg.*"}) by (container, pod, namespace)
+  metricName: enmaasPostgresContainerMemory
+
+# ---------------------------------------------------------------------------
+# Model simulator the gateway proxies to
+# ---------------------------------------------------------------------------
+
+- query: sum(irate(container_cpu_usage_seconds_total{name!="", container!="POD", pod=~"llm-d-inference-sim.*"}[2m]) * 100) by (container, pod, namespace)
+  metricName: enmaasSimulatorContainerCPU
+
+- query: sum(container_memory_rss{name!="", container!="POD", pod=~"llm-d-inference-sim.*"}) by (container, pod, namespace)
+  metricName: enmaasSimulatorContainerMemory
+
+- query: sum(kube_pod_status_ready{condition="true", pod=~"llm-d-inference-sim.*"})
+  metricName: enmaasSimulatorReadyPods
+
+# ---------------------------------------------------------------------------
+# Load generator itself — confirms the client was not the bottleneck
+# ---------------------------------------------------------------------------
+
+- query: sum(irate(container_cpu_usage_seconds_total{name!="", container="loadtest"}[2m]) * 100) by (pod, namespace)
+  metricName: enmaasLoadgenContainerCPU
+
+- query: sum(container_memory_rss{name!="", container="loadtest"}) by (pod, namespace)
+  metricName: enmaasLoadgenContainerMemory
+
+- query: sum(rate(container_cpu_cfs_throttled_periods_total{container="loadtest"}[2m])) by (pod, namespace)
+  metricName: enmaasLoadgenCPUThrottling
+
+# ---------------------------------------------------------------------------
+# Nodes hosting all of the above
+# ---------------------------------------------------------------------------
+
+- query: (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[2m])) by (instance)) * 100
+  metricName: enmaasNodeCPU
+
+- query: node_memory_MemAvailable_bytes
+  metricName: enmaasNodeMemoryAvailable

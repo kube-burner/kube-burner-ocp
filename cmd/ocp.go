@@ -199,6 +199,7 @@ func openShiftCmd() *cobra.Command {
 		ocpWorkloads.NewEtcdDensity(&wh),
 		ocpWorkloads.NewBerserkerLoad(&wh),
 		ocpWorkloads.NewMaasGatewayPerf(&wh),
+		ocpWorkloads.NewEnmaasLoadtest(&wh),
 		ocpWorkloads.NewZtwimSvidIssuance(&wh),
 	)
 	util.SetupCmd(ocpCmd)
