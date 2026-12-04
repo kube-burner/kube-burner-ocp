@@ -1,5 +1,5 @@
 
-.PHONY: build lint clean test help all
+.PHONY: build lint clean test help all images images-all push manifest manifest-build
 
 
 ARCH ?= $(shell uname -m | sed s/aarch64/arm64/ | sed s/x86_64/amd64/)
@@ -30,6 +30,10 @@ help:
 	@echo '    make clean                    Clean the compiled binaries'
 	@echo '    [ARCH=arch] make build        Compile the project for arch, default amd64'
 	@echo '    [ARCH=arch] make install      Installs kube-burner binary in the system, default amd64'
+	@echo '    [ARCH=arch] make images       Build the runner image for arch, default host arch'
+	@echo '    make images-all               Build the runner image for every arch in MANIFEST_ARCHS'
+	@echo '    [ARCH=arch] make push         Push the per-arch image'
+	@echo '    make manifest                 Create and push the multi-arch manifest'
 	@echo '    make help                     Show this message'
 
 build: $(BIN_PATH)
@@ -53,28 +57,40 @@ install:
 test: test-ocp
 
 test-ocp:
-	cd test && KUBE_BURNER_OCP=$(TEST_BINARY) bats $(if $(TEST_FILTER),--filter "$(TEST_FILTER)",) -F pretty -T --print-output-on-failure test-ocp.bats $(FILTER_TAGS)
+	cd test && KUBE_BURNER_OCP=$(TEST_BINARY) bats $(if $(TEST_FILTER),--filter "$(value TEST_FILTER)",) -F pretty -T --print-output-on-failure test-ocp.bats $(FILTER_TAGS)
 
-# Runner image ----------------------------------------------------------------
-# Downloads a published kube-burner-ocp release rather than building one, so
-# the image contains exactly the binary the project shipped.
-#
-# RELEASE_REPO/RELEASE_VERSION select which release. The default is upstream
-# latest, which does NOT contain the enmaas-loadtest workload until that
-# workload is merged and released; point them at a fork's release meanwhile.
-IMAGE           ?= quay.io/vchalla/kube-burner-ocp:latest
-PLATFORM        ?= linux/amd64
+ENGINE         ?= podman
+REGISTRY       ?= quay.io
+ORG            ?= kube-burner
+MANIFEST_ARCHS ?= amd64 arm64
+
+# Which published release goes into the image; see Containerfile.
 RELEASE_REPO    ?= kube-burner/kube-burner-ocp
 RELEASE_VERSION ?= latest
-CONTAINER_TOOL  ?= podman
 
-.PHONY: image image-push
+# Override whole to publish elsewhere: make manifest IMAGE=quay.io/<you>/x:dev
+IMAGE      ?= $(REGISTRY)/$(ORG)/$(BIN_NAME):$(VERSION)
+IMAGE_ARCH  = $(IMAGE)-$(ARCH)
 
-image:
-	$(CONTAINER_TOOL) build --platform $(PLATFORM) -t $(IMAGE) \
-	  --build-arg RELEASE_REPO=$(RELEASE_REPO) \
-	  --build-arg RELEASE_VERSION=$(RELEASE_VERSION) \
-	  -f Containerfile .
+images:
+	@echo -e "\n\033[2mBuilding container $(IMAGE_ARCH)\033[0m"
+	$(ENGINE) build --platform linux/$(ARCH) -f Containerfile -t $(IMAGE_ARCH) \
+	  --build-arg RELEASE_REPO=$(RELEASE_REPO) --build-arg RELEASE_VERSION=$(RELEASE_VERSION) .
 
-image-push:
-	$(CONTAINER_TOOL) push $(IMAGE)
+images-all:
+	for arch in $(MANIFEST_ARCHS); do $(MAKE) images ARCH=$${arch}; done
+
+push:
+	@echo -e "\033[2mPushing container $(IMAGE_ARCH)\033[0m"
+	$(ENGINE) push $(IMAGE_ARCH)
+
+manifest: manifest-build
+	@echo -e "\033[2mPushing container manifest $(IMAGE)\033[0m"
+	$(ENGINE) manifest push --all $(IMAGE) docker://$(IMAGE)
+
+manifest-build:
+	@echo -e "\033[2mCreating container manifest $(IMAGE)\033[0m"
+	-$(ENGINE) manifest rm $(IMAGE) 2>/dev/null
+	$(ENGINE) manifest create $(IMAGE)
+	for arch in $(MANIFEST_ARCHS); do \
+	  $(ENGINE) manifest add $(IMAGE) $(IMAGE)-$${arch}; done

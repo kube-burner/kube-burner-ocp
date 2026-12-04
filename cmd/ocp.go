@@ -154,6 +154,7 @@ func openShiftCmd() *cobra.Command {
 		}
 	}
 	ocpCmd.AddCommand(
+		ocpWorkloads.NewAgenticRunDensity(&wh),
 		ocpWorkloads.NewClusterDensity(&wh, "cluster-density-v2"),
 		ocpWorkloads.NewClusterDensity(&wh, "cluster-density-ms"),
 		ocpWorkloads.NewCrdScale(&wh),
@@ -199,6 +200,7 @@ func openShiftCmd() *cobra.Command {
 		ocpWorkloads.NewBerserkerLoad(&wh),
 		ocpWorkloads.NewMaasGatewayPerf(&wh),
 		ocpWorkloads.NewEnmaasLoadtest(&wh),
+		ocpWorkloads.NewZtwimSvidIssuance(&wh),
 	)
 	util.SetupCmd(ocpCmd)
 	return ocpCmd
