@@ -74,6 +74,10 @@ func NewUdnBgpBCC(wh *workloads.WorkloadHelper, variant string) *cobra.Command {
 		azureResourceGroup   string
 		azureRouteServerName string
 
+		// Peer removal for convergence testing (T6)
+		enablePeerRemoval bool
+		peerRemovalDelayS int
+
 		// Created and validated once in PreRunE, then shared with the measurement
 		routeProvider utils.BCCRouteServerProvider
 
@@ -131,7 +135,7 @@ func NewUdnBgpBCC(wh *workloads.WorkloadHelper, variant string) *cobra.Command {
 			AdditionalVars["JOB_ITERATIONS"] = iterations
 
 			wh.SetMeasurements(map[string]kubeburnermeasurements.NewMeasurementFactory{
-				"raLatencyBCC": measurements.NewRaLatencyBCCMeasurementFactory(routeProvider, time.Duration(pingIntervalMs)*time.Millisecond, pingProtocol),
+				"raLatencyBCC": measurements.NewRaLatencyBCCMeasurementFactory(routeProvider, time.Duration(pingIntervalMs)*time.Millisecond, pingProtocol, enablePeerRemoval, time.Duration(peerRemovalDelayS)*time.Second),
 			})
 			rc = RunWorkload(cmd, wh, cmd.Name()+".yml")
 		},
@@ -148,6 +152,8 @@ func NewUdnBgpBCC(wh *workloads.WorkloadHelper, variant string) *cobra.Command {
 	cmd.Flags().IntVar(&pingIntervalMs, "ping-interval", 100, "Optional: milliseconds between probes of a pod that has not answered yet (T5). Probes run on a fixed schedule and a probe with no reply takes up to 1s, so spacing is never below ~1s")
 	cmd.Flags().StringSliceVar(&metricsProfiles, "metrics-profile", []string{"metrics.yml"}, "Comma separated list of metrics profiles to use")
 	cmd.Flags().StringVar(&cloudProvider, "cloud-provider", "aws", "Cloud provider: aws or azure")
+	cmd.Flags().BoolVar(&enablePeerRemoval, "enable-peer-removal", false, "Remove one BGP peer after baseline T5 completes to measure route convergence (T6)")
+	cmd.Flags().IntVar(&peerRemovalDelayS, "peer-removal-delay", 30, "Seconds to wait after baseline T5 before removing a BGP peer (only used with --enable-peer-removal)")
 
 	// AWS-specific flags
 	cmd.Flags().StringVar(&awsRegion, "aws-region", "", "[AWS] AWS region containing the Route Server")
