@@ -17,7 +17,7 @@ spec:
        protocol: TCP
     securityContext:
        privileged: false
-{{ if eq .PING_PROTOCOL "udp" }}
+{{ if eq .pingProtocol "udp" }}
   # UDP echo for the T5 reachability probe. kube-burner sends a datagram to udpProbePort and waits for it back.
   - name: udp-echo
     image: registry.access.redhat.com/ubi9/python-312:latest

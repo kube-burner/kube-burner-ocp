@@ -74,6 +74,12 @@ func NewUdnBgpBCC(wh *workloads.WorkloadHelper, variant string) *cobra.Command {
 		azureResourceGroup   string
 		azureRouteServerName string
 
+		// Peer removal for convergence testing (T6); the BGP Cloud Connector deletes the node's Azure Route Server peer
+		enablePeerRemoval   bool
+		peerRemovalDelayS   int
+		peerRemovalSelector string            // overrides the BGPCloudConfiguration's routerNodeSelector
+		routerNodeSelector  map[string]string // resolved in PreRunE
+
 		// Created and validated once in PreRunE, then shared with the measurement
 		routeProvider utils.BCCRouteServerProvider
 
@@ -90,6 +96,9 @@ func NewUdnBgpBCC(wh *workloads.WorkloadHelper, variant string) *cobra.Command {
 			// to the interface directly would make routeProvider non-nil.
 			if pingIntervalMs <= 0 {
 				return fmt.Errorf("--ping-interval must be a positive number of milliseconds, got %d", pingIntervalMs)
+			}
+			if peerRemovalDelayS < 0 {
+				return fmt.Errorf("--peer-removal-delay must not be negative, got %d", peerRemovalDelayS)
 			}
 			var err error
 			if pingProtocol, err = measurements.ParsePingProtocol(pingProtocolFlag); err != nil {
@@ -121,6 +130,14 @@ func NewUdnBgpBCC(wh *workloads.WorkloadHelper, variant string) *cobra.Command {
 				return err
 			}
 
+			if enablePeerRemoval {
+				connector := getK8SConnector()
+				routerNodeSelector, err = measurements.ResolveRouterNodeSelector(context.Background(), connector.DynamicClient(), connector.ClientSet(), peerRemovalSelector)
+				if err != nil {
+					return err
+				}
+			}
+
 			// Clean up resources from previous runs in the correct order. The measurement resets the
 			// provider's route sightings, so routes still being withdrawn here do not affect it.
 			cleanupBCCResources(context.Background(), bccCleanupSelector)
@@ -133,7 +150,7 @@ func NewUdnBgpBCC(wh *workloads.WorkloadHelper, variant string) *cobra.Command {
 			AdditionalVars["PING_PROTOCOL"] = string(pingProtocol)
 
 			wh.SetMeasurements(map[string]kubeburnermeasurements.NewMeasurementFactory{
-				"raLatencyBCC": measurements.NewRaLatencyBCCMeasurementFactory(routeProvider, time.Duration(pingIntervalMs)*time.Millisecond, pingProtocol),
+				"raLatencyBCC": measurements.NewRaLatencyBCCMeasurementFactory(routeProvider, time.Duration(pingIntervalMs)*time.Millisecond, pingProtocol, enablePeerRemoval, time.Duration(peerRemovalDelayS)*time.Second, routerNodeSelector),
 			})
 			rc = RunWorkload(cmd, wh, cmd.Name()+".yml")
 		},
@@ -150,6 +167,9 @@ func NewUdnBgpBCC(wh *workloads.WorkloadHelper, variant string) *cobra.Command {
 	cmd.Flags().IntVar(&pingIntervalMs, "ping-interval", 100, "Optional: milliseconds between probes of a pod that has not answered yet (T5). Probes run on a fixed schedule and a probe with no reply takes up to 1s, so spacing is never below ~1s")
 	cmd.Flags().StringSliceVar(&metricsProfiles, "metrics-profile", []string{"metrics.yml"}, "Comma separated list of metrics profiles to use")
 	cmd.Flags().StringVar(&cloudProvider, "cloud-provider", "aws", "Cloud provider: aws or azure")
+	cmd.Flags().BoolVar(&enablePeerRemoval, "enable-peer-removal", false, "After every pod's T5 probes ended, remove the router node label from one node, so its BGP peer is deleted from the Azure Route Server, and measure until every pod that answered T5 answers again (T6). Pods that never answered T5 are left out. The label is not restored")
+	cmd.Flags().StringVar(&peerRemovalSelector, "peer-removal-selector", "", "Labels of the BGP router nodes for --enable-peer-removal, as key=value[,key=value]. Default: spec.routerNodeSelector of the BGPCloudConfiguration named cluster, or bgp-router=true if it cannot be read")
+	cmd.Flags().IntVar(&peerRemovalDelayS, "peer-removal-delay", 30, "Seconds to wait after baseline T5 before removing a BGP peer (only used with --enable-peer-removal)")
 
 	// AWS-specific flags
 	cmd.Flags().StringVar(&awsRegion, "aws-region", "", "[AWS] AWS region containing the Route Server")

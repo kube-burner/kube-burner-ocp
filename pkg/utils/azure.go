@@ -16,12 +16,14 @@ package utils
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore/arm"
 	azruntime "github.com/Azure/azure-sdk-for-go/sdk/azcore/runtime"
 	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
@@ -211,7 +213,17 @@ func vnetOf(subnetID string) string {
 // peer sighting, AllSeen the latest first sighting once every peer has learned the prefix.
 // If any peer query fails the round is reported as an error, since it is not a complete snapshot;
 // sightings from the peers that answered are kept, so no first sighting is lost.
+// Returns an error if all peers have been removed.
 func (p *AzureRouteServerProvider) GetRoutes(ctx context.Context) ([]RouteInfo, error) {
+	p.mu.Lock()
+	peers := p.peerConnections
+	p.mu.Unlock()
+
+	if len(peers) == 0 {
+		log.Infof("All BGP peers have been removed, measurement cannot continue")
+		return nil, fmt.Errorf("no BGP peers available for route queries")
+	}
+
 	var (
 		mu        sync.Mutex
 		wg        sync.WaitGroup
@@ -219,7 +231,7 @@ func (p *AzureRouteServerProvider) GetRoutes(ctx context.Context) ([]RouteInfo, 
 		durations []time.Duration
 		firstErr  error
 	)
-	for _, peer := range p.peerConnections {
+	for _, peer := range peers {
 		wg.Go(func() {
 			start := time.Now()
 			prefixes, err := p.learnedRoutes(ctx, peer)
@@ -292,18 +304,26 @@ func pollEverySecond[T any](ctx context.Context, poller *azruntime.Poller[T]) (T
 }
 
 // learnedRoutes returns the prefixes the Route Server learned from one BGP peer.
+// If the peer has been deleted (404), it removes the peer and returns empty routes.
 func (p *AzureRouteServerProvider) learnedRoutes(ctx context.Context, peer string) (map[string]bool, error) {
 	poller, err := p.bgpClient.BeginListLearnedRoutes(ctx, p.routeServerRG, p.routeServerName, peer, nil)
 	if err != nil {
+		if isResourceNotFound(err) {
+			p.removePeer(peer)
+			return map[string]bool{}, nil
+		}
 		return nil, fmt.Errorf("failed to query learned routes from peer %s: %w", peer, err)
 	}
 	res, err := pollEverySecond(ctx, poller)
 	if err != nil {
+		if isResourceNotFound(err) {
+			p.removePeer(peer)
+			return map[string]bool{}, nil
+		}
 		return nil, fmt.Errorf("failed to poll learned routes from peer %s: %w", peer, err)
 	}
 
 	prefixes := map[string]bool{}
-	// Value maps each virtual router instance to the routes it learned
 	for _, instanceRoutes := range res.Value {
 		for _, route := range instanceRoutes {
 			if route != nil && route.Network != nil {
@@ -400,4 +420,24 @@ func (p *AzureRouteServerProvider) Reset() {
 	defer p.mu.Unlock()
 	p.ribSeen = sightings{}
 	p.nicSeen = sightings{}
+}
+
+// removePeer removes a peer from the polling list when it's deleted (404).
+func (p *AzureRouteServerProvider) removePeer(peer string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	initial := len(p.peerConnections)
+	p.peerConnections = slices.DeleteFunc(p.peerConnections, func(pc string) bool {
+		return pc == peer
+	})
+	if len(p.peerConnections) < initial {
+		log.Infof("Removed deleted BGP peer from polling list: %s (remaining: %d peers)", peer, len(p.peerConnections))
+	}
+}
+
+// isResourceNotFound checks if an error is an Azure 404 (resource not found).
+func isResourceNotFound(err error) bool {
+	var respErr *azcore.ResponseError
+	return err != nil && errors.As(err, &respErr) && respErr.StatusCode == 404
 }
