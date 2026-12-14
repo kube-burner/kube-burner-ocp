@@ -61,18 +61,19 @@ const (
 
 	// Latency series names. The first group is cumulative from AgenticRun
 	// creation, the second group is the duration of an individual phase.
-	latencyAnalyzed          = "Analyzed"
-	latencyApproved          = "Approved"
-	latencyExecuted          = "Executed"
-	latencyVerified          = "Verified"
-	latencyEscalated         = "Escalated"
-	latencyTerminal          = "Terminal"
-	latencyAnalysisPhase     = "AnalysisPhase"
-	latencyApprovalPhase     = "ApprovalPhase"
-	latencyExecutionPhase    = "ExecutionPhase"
-	latencyVerificationPhase = "VerificationPhase"
-	latencyEscalationPhase   = "EscalationPhase"
-	latencySandboxStartup    = "SandboxStartup"
+	latencyAnalyzed            = "Analyzed"
+	latencyApproved            = "Approved"
+	latencyExecuted            = "Executed"
+	latencyVerified            = "Verified"
+	latencyEscalated           = "Escalated"
+	latencyTerminal            = "Terminal"
+	latencyAnalysisPhase       = "AnalysisPhase"
+	latencyApprovalPhase       = "ApprovalPhase"
+	latencyExecutionPhase      = "ExecutionPhase"
+	latencyVerificationPhase   = "VerificationPhase"
+	latencyEscalationPhase     = "EscalationPhase"
+	latencySandboxStartup      = "SandboxStartup"
+	latencyAnalysisPodCreation = "AnalysisPodCreation"
 
 	// Per-step sandbox startup series. A run provisions at most four sandbox
 	// pods, one per agent step, and they run strictly serially. Approval has no
@@ -106,18 +107,19 @@ const (
 
 var (
 	supportedAgenticRunConditions = map[string]struct{}{
-		latencyAnalyzed:          {},
-		latencyApproved:          {},
-		latencyExecuted:          {},
-		latencyVerified:          {},
-		latencyEscalated:         {},
-		latencyTerminal:          {},
-		latencyAnalysisPhase:     {},
-		latencyApprovalPhase:     {},
-		latencyExecutionPhase:    {},
-		latencyVerificationPhase: {},
-		latencyEscalationPhase:   {},
-		latencySandboxStartup:    {},
+		latencyAnalyzed:            {},
+		latencyApproved:            {},
+		latencyExecuted:            {},
+		latencyVerified:            {},
+		latencyEscalated:           {},
+		latencyTerminal:            {},
+		latencyAnalysisPhase:       {},
+		latencyApprovalPhase:       {},
+		latencyExecutionPhase:      {},
+		latencyVerificationPhase:   {},
+		latencyEscalationPhase:     {},
+		latencySandboxStartup:      {},
+		latencyAnalysisPodCreation: {},
 
 		latencySandboxStartupAnalysis:     {},
 		latencySandboxStartupExecution:    {},
@@ -246,7 +248,10 @@ type agenticRunMetric struct {
 	// Per-step sandbox startup, creation to Ready of that step's pod (ms).
 	// Zero when the run never reached the step, or when the pod name does not
 	// follow the ls-{step}-{run} convention, as in sandbox-claim mode.
-	SandboxStartupAnalysisLatency     int `json:"sandboxStartupAnalysisLatency"`
+	SandboxStartupAnalysisLatency int `json:"sandboxStartupAnalysisLatency"`
+	// AnalysisPodCreationLatency is the time from AgenticRun creation to the
+	// earliest analysis sandbox pod creation (ms), even if that pod never becomes Ready.
+	AnalysisPodCreationLatency        int `json:"analysisPodCreationLatency"`
 	SandboxStartupExecutionLatency    int `json:"sandboxStartupExecutionLatency"`
 	SandboxStartupVerificationLatency int `json:"sandboxStartupVerificationLatency"`
 	SandboxStartupEscalationLatency   int `json:"sandboxStartupEscalationLatency"`
@@ -600,6 +605,7 @@ func (a *agenticRunLatency) normalizeMetrics() float64 {
 		m.VerificationPhaseLatency = elapsed(m.executed, m.verified, m.Name, latencyVerificationPhase)
 		m.EscalationPhaseLatency = elapsed(firstNonZero(m.verified, m.executed), m.escalated, m.Name, latencyEscalationPhase)
 		m.SandboxStartupLatency = elapsed(m.sandboxFirst.created, m.sandboxFirst.ready, m.Name, latencySandboxStartup)
+		m.AnalysisPodCreationLatency = elapsed(m.Timestamp, m.sandboxAnalysis.created, m.Name, latencyAnalysisPodCreation)
 		m.SandboxStartupAnalysisLatency = elapsed(m.sandboxAnalysis.created, m.sandboxAnalysis.ready, m.Name, latencySandboxStartupAnalysis)
 		m.SandboxStartupExecutionLatency = elapsed(m.sandboxExecution.created, m.sandboxExecution.ready, m.Name, latencySandboxStartupExecution)
 		m.SandboxStartupVerificationLatency = elapsed(m.sandboxVerification.created, m.sandboxVerification.ready, m.Name, latencySandboxStartupVerification)
@@ -640,6 +646,7 @@ func (a *agenticRunLatency) getLatency(normLatency any) map[string]float64 {
 	observed(latencyVerificationPhase, m.verified, m.VerificationPhaseLatency)
 	observed(latencyEscalationPhase, m.escalated, m.EscalationPhaseLatency)
 	observed(latencySandboxStartup, m.sandboxFirst.ready, m.SandboxStartupLatency)
+	observed(latencyAnalysisPodCreation, m.sandboxAnalysis.created, m.AnalysisPodCreationLatency)
 	observed(latencySandboxStartupAnalysis, m.sandboxAnalysis.ready, m.SandboxStartupAnalysisLatency)
 	observed(latencySandboxStartupExecution, m.sandboxExecution.ready, m.SandboxStartupExecutionLatency)
 	observed(latencySandboxStartupVerification, m.sandboxVerification.ready, m.SandboxStartupVerificationLatency)
