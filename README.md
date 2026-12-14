@@ -2140,6 +2140,7 @@ Two groups of latencies are recorded. The cumulative group measures from the `Ag
 | `Verified` | Creation until `Verified` |
 | `Escalated` | Creation until `Escalated` |
 | `Terminal` | Creation until the run reaches any terminal phase, the end to end latency |
+| `AnalysisPodCreation` | AgenticRun creation until the earliest analysis sandbox pod is created |
 
 The per-phase group measures the duration of an individual phase, each from the end of the phase preceding it:
 
@@ -2165,6 +2166,8 @@ The sandbox group measures pod provisioning. A run provisions at most four sandb
 | `SandboxStartupVerification` | Creation until Ready of the `ls-verification-*` pod |
 | `SandboxStartupEscalation` | Creation until Ready of the `ls-escalation-*` pod |
 
+`AnalysisPodCreation` measures the wait before the first analysis sandbox pod is created. It is recorded even when that pod never becomes Ready. A run without an observed analysis pod does not contribute to this series. The per-run document stores the value as `analysisPodCreationLatency` in ms.
+
 Because the steps are serial, peak concurrent sandbox pods on the cluster is roughly the number of in-flight runs, not four times that. That is the number to size `--qps` and `--burst` against.
 
 A run only contributes to the series it actually went through, so a run that completes at `Verified` does not push a zero into the escalation quantiles. Runs that never reach a terminal phase are still indexed, and they are counted in the measurement's error rate.
@@ -2182,6 +2185,7 @@ One document such as the following is indexed per `AgenticRun`:
   "verifiedLatency": 44190,
   "terminalLatency": 44190,
   "analysisPhaseLatency": 8421,
+  "analysisPodCreationLatency": 425,
   "approvalPhaseLatency": 689,
   "executionPhaseLatency": 22772,
   "verificationPhaseLatency": 12308,
