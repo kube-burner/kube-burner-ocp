@@ -31,6 +31,7 @@ import (
 var udnCncMeasurementFactoryMap = map[string]kubeburnermeasurements.NewMeasurementFactory{
 	"cudnLatency":      measurements.NewCudnLatencyMeasurementFactory,
 	"cncLatency":       measurements.NewCncLatencyMeasurementFactory,
+	"cncRouters":       measurements.NewCncRoutersMeasurementFactory,
 	"dataplaneLatency": measurements.NewDataplaneLatencyMeasurementFactory,
 }
 
@@ -131,6 +132,7 @@ func NewUDNCNC(wh *workloads.WorkloadHelper) *cobra.Command {
 			measurements.UDNCNCDuration = duration
 			measurements.UDNCNCReverse = reverse
 			measurements.UDNCNCMeshSize = meshSize
+			measurements.UDNCNCRouterTimeout = cncReadyTimeout
 			wh.SetMeasurements(udnCncMeasurementFactoryMap)
 			// Gate: do not create any objects until the ClusterNetworkConnect CRD
 			// is established (the udn-cnc workload cannot run without it).

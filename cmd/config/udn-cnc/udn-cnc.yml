@@ -100,6 +100,9 @@ jobs:
     jobPause: {{.JOB_PAUSE}}
     measurements:
       - name: cncLatency
+      # Gate: fail the run unless every ovnkube-node pod's OVN NBDB view
+      # contains one connect router per CNC created by this job.
+      - name: cncRouters
     objects:
       - objectTemplate: cnc.yml
         replicas: 1
@@ -108,6 +111,10 @@ jobs:
           MODE: "{{.MODE}}"
           MESH_SIZE: "{{.MESH_SIZE}}"
           PAIRS_JSON: '{{.PAIRS_JSON}}'
+        waitOptions:
+          customStatusPaths:
+            - key: .conditions[] | select(.reason=="ResourceAllocationSucceeded") | .status
+              value: "True"
 
   # Job 4: Deploy workload into all namespaces
   - name: udn-cnc-workload

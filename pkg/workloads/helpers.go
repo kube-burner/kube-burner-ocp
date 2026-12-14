@@ -124,11 +124,14 @@ const (
 // NetworkConnect feature gate before any CUDN/CNC is created. It returns an
 // error when the timeout is reached or the API call fails.
 func waitOvnkubeDaemonsetRolledOut(cmd *cobra.Command) error {
-	timeout := 20 * time.Minute
+	timeout := 17 * time.Minute
 	if v, err := cmd.Flags().GetDuration("cnc-ready-timeout"); err == nil {
 		timeout = v
 	}
 	clientset, _ := config.NewKubeClientProvider("", "").ClientSet(0, 0)
+	log.Infof("⏳ Pausing 3m0s to allow the %s/%s rollout to start before checking full rollout (timeout %s)...",
+		ovnkubeNamespace, ovnkubeDaemonset, timeout)
+	time.Sleep(3 * time.Minute)
 	return waitForDaemonsetRolledOut(clientset, ovnkubeNamespace, ovnkubeDaemonset, 5*time.Second, timeout)
 }
 
