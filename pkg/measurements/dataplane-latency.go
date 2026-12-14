@@ -42,6 +42,8 @@ const (
 	dataplaneLatencyMeasurementName      = "dataplaneLatencyMeasurement"
 	dataplaneLatencyQuantilesMeasurement = "dataplaneLatencyQuantilesMeasurement"
 	iperfClientContainer                 = "iperf3-client"
+	protocolUDP                          = "udp"
+	protocolTCPRR                        = "tcp_rr"
 )
 
 // UDNCNCMode is set by the udn-cnc workload before RunWorkload to control
@@ -201,7 +203,7 @@ func (d *dataplaneLatency) runIperfPairs(pairs [][2]int) {
 		}
 	}
 	sizes := tcpPacketSizes
-	if d.protocol == "udp" {
+	if d.protocol == protocolUDP {
 		sizes = udpPacketSizes
 	}
 
@@ -266,7 +268,7 @@ func (d *dataplaneLatency) Stop() error {
 		}
 	}
 
-	if d.protocol == "tcp_rr" {
+	if d.protocol == protocolTCPRR {
 		d.runNetperfPairs(pairs)
 	} else {
 		d.runIperfPairs(pairs)
@@ -399,7 +401,7 @@ func (d *dataplaneLatency) runNetperf(ns, peerNs string, reqSize, respSize int) 
 		Mode:            d.mode,
 		Namespace:       ns,
 		PeerNamespace:   peerNs,
-		Protocol:        "tcp_rr",
+		Protocol:        protocolTCPRR,
 		PacketSize:      packetSize,
 		Direction:       "forward",
 		Streams:         1,
@@ -486,11 +488,11 @@ func (d *dataplaneLatency) runIperf(ns, peerNs, protocol, packetSize string) err
 	serverDNS := fmt.Sprintf("%s.%s.svc.cluster.local", d.svcName, peerNs)
 	direction := "forward"
 	cmd := []string{"iperf3", "-J", "-c", serverDNS, "-t", fmt.Sprintf("%d", duration), "-l", packetSize, "-P", fmt.Sprintf("%d", streams)}
-	if protocol == "udp" {
+	if protocol == protocolUDP {
 		cmd = append(cmd, "-u", "-b", "100M")
 	}
 	if d.reverse {
-		if protocol == "udp" {
+		if protocol == protocolUDP {
 			log.Warnf("iperf3 UDP reverse mode is unreliable; skipping reverse for %s->%s [%s/%s]", ns, peerNs, protocol, packetSize)
 			return nil
 		}
@@ -548,7 +550,7 @@ func (d *dataplaneLatency) runIperf(ns, peerNs, protocol, packetSize string) err
 		Metadata:      d.Metadata,
 	}
 
-	if protocol == "udp" {
+	if protocol == protocolUDP {
 		metric.ThroughputMbps = result.End.Sum.BitsPerSecond / 1e6
 		metric.JitterMs = result.End.Sum.JitterMs
 		metric.LostPercent = result.End.Sum.LostPercent
@@ -590,13 +592,13 @@ func (d *dataplaneLatency) normalizeMetrics() float64 {
 func (d *dataplaneLatency) getLatency(normLatency any) map[string]float64 {
 	m := normLatency.(dataplaneMetric)
 	switch m.Protocol {
-	case "udp":
+	case protocolUDP:
 		return map[string]float64{
 			"ThroughputMbps": m.ThroughputMbps,
 			"JitterMs":       m.JitterMs,
 			"LostPercent":    m.LostPercent,
 		}
-	case "tcp_rr":
+	case protocolTCPRR:
 		return map[string]float64{
 			"MeanLatencyUs":   m.MeanRTTus,
 			"MinLatencyUs":    m.MinLatencyUs,

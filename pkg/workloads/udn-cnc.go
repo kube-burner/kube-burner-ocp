@@ -59,7 +59,7 @@ func NewUDNCNC(wh *workloads.WorkloadHelper) *cobra.Command {
 				log.Fatalf("--iterations must be >= 1")
 			}
 			switch mode {
-			case "pair", "mesh", "multiply":
+			case modePair, modeMesh, modeMultiply:
 			default:
 				log.Fatalf("invalid mode %q: must be pair, mesh, or multiply", mode)
 			}
@@ -75,17 +75,17 @@ func NewUDNCNC(wh *workloads.WorkloadHelper) *cobra.Command {
 			}
 			var cncsPerGroup int
 			switch mode {
-			case "pair":
+			case modePair:
 				if meshSize < 2 || meshSize%2 != 0 {
 					log.Fatalf("pair mode requires an even --cudns >= 2")
 				}
 				cncsPerGroup = meshSize / 2
-			case "mesh":
+			case modeMesh:
 				if meshSize < 2 {
 					log.Fatalf("mesh mode requires --cudns >= 2 (got %d)", meshSize)
 				}
 				cncsPerGroup = 1
-			case "multiply":
+			case modeMultiply:
 				if meshSize < 2 {
 					log.Fatalf("multiply mode requires --cudns >= 2 (got %d)", meshSize)
 				}
@@ -96,7 +96,7 @@ func NewUDNCNC(wh *workloads.WorkloadHelper) *cobra.Command {
 			// One entry per CNC: [group, localIdxA, localIdxB]
 			pairs := make([][]int, 0, numCNCs)
 			for m := 0; m < iterations; m++ {
-				if mode == "pair" {
+				if mode == modePair {
 					for k := 0; k < cncsPerGroup; k++ {
 						pairs = append(pairs, []int{m, 2 * k, 2*k + 1})
 					}
@@ -153,7 +153,7 @@ func NewUDNCNC(wh *workloads.WorkloadHelper) *cobra.Command {
 	cmd.Flags().IntVar(&iterations, "iterations", 0, "Number of iterations (independent CUDN groups)")
 	cmd.Flags().StringVar(&connectivity, "connectivity", "PodNetwork,ServiceNetwork", "Comma-separated connectivity types for ClusterNetworkConnect")
 	cmd.Flags().StringVar(&topology, "topology", "Layer2", "CUDN topology: Layer2 or Layer3")
-	cmd.Flags().StringVar(&mode, "mode", "pair", "Connectivity mode: pair (S/2 CNCs per iteration), mesh (1 CNC per iteration), multiply (full mesh, S*(S-1)/2 CNCs per iteration); S = --cudns")
+	cmd.Flags().StringVar(&mode, "mode", modePair, "Connectivity mode: pair (S/2 CNCs per iteration), mesh (1 CNC per iteration), multiply (full mesh, S*(S-1)/2 CNCs per iteration); S = --cudns")
 	cmd.Flags().StringVar(&protocol, "protocol", "tcp", "dataplane measurement protocol: tcp, udp (iperf3), or tcp_rr (netperf request/response latency)")
 	cmd.Flags().IntVar(&parallelStreams, "parallel", 1, "Number of parallel iperf3 streams per test (-P)")
 	cmd.Flags().IntVar(&duration, "duration", 10, "iperf3 test duration in seconds per packet size (-t)")

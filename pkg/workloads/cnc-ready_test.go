@@ -46,7 +46,7 @@ func newFakeFeatureGateClient(t *testing.T, fg *configv1.FeatureGate) *openshift
 	if fg != nil {
 		objs = append(objs, fg)
 	}
-	return openshiftfake.NewSimpleClientset(objs...)
+	return openshiftfake.NewClientset(objs...)
 }
 
 func TestEnableNetworkConnectFeatureGate(t *testing.T) {
@@ -152,7 +152,7 @@ func TestWaitForDaemonsetRolledOut(t *testing.T) {
 	t.Run("fully rolled out: returns nil immediately", func(t *testing.T) {
 		client := k8sfake.NewSimpleClientset(newFakeDaemonset(8, 8, 8))
 		start := time.Now()
-		if err := waitForDaemonsetRolledOut(client, ovnkubeNamespace, ovnkubeDaemonset, 10*time.Millisecond, 500*time.Millisecond); err != nil {
+		if err := waitForDaemonsetRolledOut(client, 10*time.Millisecond, 500*time.Millisecond); err != nil {
 			t.Fatalf("expected nil, got %v", err)
 		}
 		if time.Since(start) > time.Second {
@@ -162,21 +162,21 @@ func TestWaitForDaemonsetRolledOut(t *testing.T) {
 
 	t.Run("updated < desired: times out", func(t *testing.T) {
 		client := k8sfake.NewSimpleClientset(newFakeDaemonset(8, 4, 8))
-		if err := waitForDaemonsetRolledOut(client, ovnkubeNamespace, ovnkubeDaemonset, 10*time.Millisecond, 100*time.Millisecond); err == nil {
+		if err := waitForDaemonsetRolledOut(client, 10*time.Millisecond, 100*time.Millisecond); err == nil {
 			t.Fatal("expected timeout error, got nil")
 		}
 	})
 
 	t.Run("ready < desired: times out", func(t *testing.T) {
 		client := k8sfake.NewSimpleClientset(newFakeDaemonset(8, 8, 4))
-		if err := waitForDaemonsetRolledOut(client, ovnkubeNamespace, ovnkubeDaemonset, 10*time.Millisecond, 100*time.Millisecond); err == nil {
+		if err := waitForDaemonsetRolledOut(client, 10*time.Millisecond, 100*time.Millisecond); err == nil {
 			t.Fatal("expected timeout error, got nil")
 		}
 	})
 
 	t.Run("desired = 0: times out", func(t *testing.T) {
 		client := k8sfake.NewSimpleClientset(newFakeDaemonset(0, 0, 0))
-		if err := waitForDaemonsetRolledOut(client, ovnkubeNamespace, ovnkubeDaemonset, 10*time.Millisecond, 100*time.Millisecond); err == nil {
+		if err := waitForDaemonsetRolledOut(client, 10*time.Millisecond, 100*time.Millisecond); err == nil {
 			t.Fatal("expected timeout error, got nil")
 		}
 	})
@@ -184,7 +184,7 @@ func TestWaitForDaemonsetRolledOut(t *testing.T) {
 	t.Run("daemonset absent: keeps polling until timeout", func(t *testing.T) {
 		client := k8sfake.NewSimpleClientset()
 		start := time.Now()
-		err := waitForDaemonsetRolledOut(client, ovnkubeNamespace, ovnkubeDaemonset, 10*time.Millisecond, 100*time.Millisecond)
+		err := waitForDaemonsetRolledOut(client, 10*time.Millisecond, 100*time.Millisecond)
 		if err == nil {
 			t.Fatal("expected timeout error, got nil")
 		}
@@ -199,7 +199,7 @@ func TestWaitForDaemonsetRolledOut(t *testing.T) {
 			return true, nil, fmt.Errorf("connection refused")
 		})
 		start := time.Now()
-		err := waitForDaemonsetRolledOut(client, ovnkubeNamespace, ovnkubeDaemonset, 10*time.Millisecond, 5*time.Second)
+		err := waitForDaemonsetRolledOut(client, 10*time.Millisecond, 5*time.Second)
 		if err == nil {
 			t.Fatal("expected error, got nil")
 		}
@@ -234,7 +234,7 @@ func TestWaitForCRDEstablished(t *testing.T) {
 
 	t.Run("established: returns nil immediately", func(t *testing.T) {
 		crd := makeCRDObject([]any{map[string]any{"type": "Established", "status": "True"}})
-		if err := waitForCRDEstablished(newFakeCRDClient(t, crd), crdTestName, poll, timeout); err != nil {
+		if err := waitForCRDEstablished(newFakeCRDClient(t, crd), poll, timeout); err != nil {
 			t.Fatalf("expected success for established CRD, got %v", err)
 		}
 	})
@@ -245,7 +245,7 @@ func TestWaitForCRDEstablished(t *testing.T) {
 			map[string]any{"type": "Established", "status": "True"},
 			map[string]any{"type": "Terminating", "status": "False"},
 		})
-		if err := waitForCRDEstablished(newFakeCRDClient(t, crd), crdTestName, poll, timeout); err != nil {
+		if err := waitForCRDEstablished(newFakeCRDClient(t, crd), poll, timeout); err != nil {
 			t.Fatalf("expected success, got %v", err)
 		}
 	})
@@ -255,13 +255,13 @@ func TestWaitForCRDEstablished(t *testing.T) {
 			map[string]any{"type": "Established", "status": "False"},
 			map[string]any{"type": "NamesAccepted", "status": "True"},
 		})
-		if err := waitForCRDEstablished(newFakeCRDClient(t, crd), crdTestName, poll, timeout); err == nil {
+		if err := waitForCRDEstablished(newFakeCRDClient(t, crd), poll, timeout); err == nil {
 			t.Fatal("expected timeout error for Established=False, got nil")
 		}
 	})
 
 	t.Run("absent CRD: times out", func(t *testing.T) {
-		if err := waitForCRDEstablished(newFakeCRDClient(t, nil), crdTestName, poll, timeout); err == nil {
+		if err := waitForCRDEstablished(newFakeCRDClient(t, nil), poll, timeout); err == nil {
 			t.Fatal("expected timeout error when CRD is absent, got nil")
 		}
 	})
@@ -272,14 +272,14 @@ func TestWaitForCRDEstablished(t *testing.T) {
 			"kind":       "CustomResourceDefinition",
 			"metadata":   map[string]any{"name": crdTestName},
 		}}
-		if err := waitForCRDEstablished(newFakeCRDClient(t, crd), crdTestName, poll, timeout); err == nil {
+		if err := waitForCRDEstablished(newFakeCRDClient(t, crd), poll, timeout); err == nil {
 			t.Fatal("expected timeout error for CRD without conditions, got nil")
 		}
 	})
 
 	t.Run("status value is case-sensitive", func(t *testing.T) {
 		crd := makeCRDObject([]any{map[string]any{"type": "Established", "status": "true"}})
-		if err := waitForCRDEstablished(newFakeCRDClient(t, crd), crdTestName, poll, timeout); err == nil {
+		if err := waitForCRDEstablished(newFakeCRDClient(t, crd), poll, timeout); err == nil {
 			t.Fatal("expected timeout error for lowercase status, got nil")
 		}
 	})
@@ -290,7 +290,7 @@ func TestWaitForCRDEstablished(t *testing.T) {
 			return true, nil, fmt.Errorf("boom: connection refused")
 		})
 		start := time.Now()
-		err := waitForCRDEstablished(client, crdTestName, poll, time.Minute)
+		err := waitForCRDEstablished(client, poll, time.Minute)
 		if err == nil {
 			t.Fatal("expected error on API failure, got nil")
 		}
@@ -306,7 +306,7 @@ func TestWaitForCRDEstablished(t *testing.T) {
 				schema.GroupResource{Group: "apiextensions.k8s.io", Resource: "customresourcedefinitions"},
 				crdTestName)
 		})
-		if err := waitForCRDEstablished(client, crdTestName, poll, timeout); err == nil {
+		if err := waitForCRDEstablished(client, poll, timeout); err == nil {
 			t.Fatal("expected timeout error on NotFound, got nil")
 		}
 	})

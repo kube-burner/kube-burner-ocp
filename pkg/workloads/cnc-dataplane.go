@@ -64,7 +64,7 @@ func NewCNCDataplane(wh *workloads.WorkloadHelper) *cobra.Command {
 				log.Fatalf("--iterations must be >= 1")
 			}
 			switch mode {
-			case "pair", "mesh", "multiply":
+			case modePair, modeMesh, modeMultiply:
 			default:
 				log.Fatalf("invalid mode %q: must be pair, mesh, or multiply", mode)
 			}
@@ -75,7 +75,7 @@ func NewCNCDataplane(wh *workloads.WorkloadHelper) *cobra.Command {
 			if meshSize < 1 {
 				log.Fatalf("--services must be >= 1")
 			}
-			if mode == "pair" {
+			if mode == modePair {
 				if meshSize < 2 || meshSize%2 != 0 {
 					log.Fatalf("pair mode requires an even --services >= 2")
 				}
@@ -112,7 +112,7 @@ func NewCNCDataplane(wh *workloads.WorkloadHelper) *cobra.Command {
 		},
 	}
 	cmd.Flags().IntVar(&iterations, "iterations", 0, "Number of iterations (independent service groups)")
-	cmd.Flags().StringVar(&mode, "mode", "pair", "Connectivity mode: pair (S/2 client-server pairs per iteration), mesh or multiply (each client connects to all S-1 peers); S = --services")
+	cmd.Flags().StringVar(&mode, "mode", modePair, "Connectivity mode: pair (S/2 client-server pairs per iteration), mesh or multiply (each client connects to all S-1 peers); S = --services")
 	cmd.Flags().StringVar(&protocol, "protocol", "tcp", "dataplane measurement protocol: tcp, udp (iperf3), or tcp_rr (netperf request/response latency)")
 	cmd.Flags().IntVar(&parallelStreams, "parallel", 1, "Number of parallel iperf3 streams per test (-P)")
 	cmd.Flags().IntVar(&duration, "duration", 10, "iperf3 test duration in seconds per packet size (-t)")

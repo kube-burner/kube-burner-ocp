@@ -62,6 +62,13 @@ const (
 	WorkerNodeSelector = "node-role.kubernetes.io/worker=,node-role.kubernetes.io/infra!=,node-role.kubernetes.io/workload!="
 )
 
+// Connectivity modes shared by the udn-cnc and cnc-dataplane workloads.
+const (
+	modePair     = "pair"
+	modeMesh     = "mesh"
+	modeMultiply = "multiply"
+)
+
 var (
 	clusterMetadata      ocpmetadata.ClusterMetadata
 	clusterCapabilities  ocpmetadata.ClusterCapabilities
@@ -110,12 +117,14 @@ func waitClusterNetworkConnectCRD(cmd *cobra.Command) error {
 	if err := enableNetworkConnectFeatureGate(openshiftClientset); err != nil {
 		return err
 	}
-	return waitForCRDEstablished(dynamic.NewForConfigOrDie(restConfig), "clusternetworkconnects.k8s.ovn.org", 5*time.Second, timeout)
+	return waitForCRDEstablished(dynamic.NewForConfigOrDie(restConfig), 5*time.Second, timeout)
 }
 
 const (
 	ovnkubeNamespace = "openshift-ovn-kubernetes"
 	ovnkubeDaemonset = "ovnkube-node"
+	// clusternetworkConnectCRDName is the CRD the udn-cnc workload depends on.
+	clusternetworkConnectCRDName = "clusternetworkconnects.k8s.ovn.org"
 )
 
 // waitOvnkubeDaemonsetRolledOut blocks until the ovnkube-node daemonset is
@@ -132,37 +141,37 @@ func waitOvnkubeDaemonsetRolledOut(cmd *cobra.Command) error {
 	log.Infof("⏳ Pausing 3m0s to allow the %s/%s rollout to start before checking full rollout (timeout %s)...",
 		ovnkubeNamespace, ovnkubeDaemonset, timeout)
 	time.Sleep(3 * time.Minute)
-	return waitForDaemonsetRolledOut(clientset, ovnkubeNamespace, ovnkubeDaemonset, 5*time.Second, timeout)
+	return waitForDaemonsetRolledOut(clientset, 5*time.Second, timeout)
 }
 
-// waitForDaemonsetRolledOut polls the given daemonset until
+// waitForDaemonsetRolledOut polls the ovnkube-node daemonset until
 // updatedNumberScheduled and numberReady both equal desiredNumberScheduled.
 // A missing daemonset keeps polling (it may not exist yet while the operator
 // rolls out); any other API error fails fast.
-func waitForDaemonsetRolledOut(clientset kubernetes.Interface, namespace, name string, pollInterval, timeout time.Duration) error {
-	log.Infof("⏳ Waiting for %s/%s daemonset to be fully rolled out (timeout %s)...", namespace, name, timeout)
+func waitForDaemonsetRolledOut(clientset kubernetes.Interface, pollInterval, timeout time.Duration) error {
+	log.Infof("⏳ Waiting for %s/%s daemonset to be fully rolled out (timeout %s)...", ovnkubeNamespace, ovnkubeDaemonset, timeout)
 	err := wait.PollUntilContextTimeout(context.Background(), pollInterval, timeout, true, func(ctx context.Context) (bool, error) {
-		ds, err := clientset.AppsV1().DaemonSets(namespace).Get(ctx, name, metav1.GetOptions{})
+		ds, err := clientset.AppsV1().DaemonSets(ovnkubeNamespace).Get(ctx, ovnkubeDaemonset, metav1.GetOptions{})
 		if err != nil {
 			if kerrors.IsNotFound(err) {
-				log.Debugf("%s/%s daemonset not found yet", namespace, name)
+				log.Debugf("%s/%s daemonset not found yet", ovnkubeNamespace, ovnkubeDaemonset)
 				return false, nil
 			}
 			return false, err
 		}
 		if ds.Status.DesiredNumberScheduled == 0 {
-			log.Debugf("%s/%s daemonset has no nodes scheduled yet", namespace, name)
+			log.Debugf("%s/%s daemonset has no nodes scheduled yet", ovnkubeNamespace, ovnkubeDaemonset)
 			return false, nil
 		}
 		if ds.Status.UpdatedNumberScheduled == ds.Status.DesiredNumberScheduled && ds.Status.NumberReady == ds.Status.DesiredNumberScheduled {
-			log.Infof("%s/%s daemonset fully rolled out: %d/%d nodes updated and ready", namespace, name, ds.Status.NumberReady, ds.Status.DesiredNumberScheduled)
+			log.Infof("%s/%s daemonset fully rolled out: %d/%d nodes updated and ready", ovnkubeNamespace, ovnkubeDaemonset, ds.Status.NumberReady, ds.Status.DesiredNumberScheduled)
 			return true, nil
 		}
-		log.Debugf("%s/%s daemonset not fully rolled out yet: updated %d/%d, ready %d/%d", namespace, name, ds.Status.UpdatedNumberScheduled, ds.Status.DesiredNumberScheduled, ds.Status.NumberReady, ds.Status.DesiredNumberScheduled)
+		log.Debugf("%s/%s daemonset not fully rolled out yet: updated %d/%d, ready %d/%d", ovnkubeNamespace, ovnkubeDaemonset, ds.Status.UpdatedNumberScheduled, ds.Status.DesiredNumberScheduled, ds.Status.NumberReady, ds.Status.DesiredNumberScheduled)
 		return false, nil
 	})
 	if err != nil {
-		return fmt.Errorf("%s/%s daemonset not fully rolled out within %s: %w", namespace, name, timeout, err)
+		return fmt.Errorf("%s/%s daemonset not fully rolled out within %s: %w", ovnkubeNamespace, ovnkubeDaemonset, timeout, err)
 	}
 	return nil
 }
@@ -202,17 +211,18 @@ func enableNetworkConnectFeatureGate(clientset versioned.Interface) error {
 	})
 }
 
-// waitForCRDEstablished polls the given CRD until its Established condition is
-// True. It returns an error when the CRD is not established within the timeout
-// or when the API call fails with a non-NotFound error.
-func waitForCRDEstablished(dyn dynamic.Interface, crdName string, pollInterval, timeout time.Duration) error {
+// waitForCRDEstablished polls the ClusterNetworkConnect CRD until its
+// Established condition is True. It returns an error when the CRD is not
+// established within the timeout or when the API call fails with a
+// non-NotFound error.
+func waitForCRDEstablished(dyn dynamic.Interface, pollInterval, timeout time.Duration) error {
 	crdGVR := schema.GroupVersionResource{Group: "apiextensions.k8s.io", Version: "v1", Resource: "customresourcedefinitions"}
-	log.Infof("⏳ Waiting for %s CRD to be established (timeout %s)...", crdName, timeout)
+	log.Infof("⏳ Waiting for %s CRD to be established (timeout %s)...", clusternetworkConnectCRDName, timeout)
 	err := wait.PollUntilContextTimeout(context.Background(), pollInterval, timeout, true, func(ctx context.Context) (bool, error) {
-		crd, err := dyn.Resource(crdGVR).Get(ctx, crdName, metav1.GetOptions{})
+		crd, err := dyn.Resource(crdGVR).Get(ctx, clusternetworkConnectCRDName, metav1.GetOptions{})
 		if err != nil {
 			if kerrors.IsNotFound(err) {
-				log.Debugf("%s CRD not found yet", crdName)
+				log.Debugf("%s CRD not found yet", clusternetworkConnectCRDName)
 				return false, nil
 			}
 			return false, err
@@ -224,15 +234,15 @@ func waitForCRDEstablished(dyn dynamic.Interface, crdName string, pollInterval, 
 				continue
 			}
 			if cond["type"] == "Established" && cond["status"] == "True" {
-				log.Infof("%s CRD is established", crdName)
+				log.Infof("%s CRD is established", clusternetworkConnectCRDName)
 				return true, nil
 			}
 		}
-		log.Debugf("%s CRD not established yet", crdName)
+		log.Debugf("%s CRD not established yet", clusternetworkConnectCRDName)
 		return false, nil
 	})
 	if err != nil {
-		return fmt.Errorf("%s CRD not established within %s: %w", crdName, timeout, err)
+		return fmt.Errorf("%s CRD not established within %s: %w", clusternetworkConnectCRDName, timeout, err)
 	}
 	return nil
 }
