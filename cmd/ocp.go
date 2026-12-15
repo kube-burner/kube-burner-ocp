@@ -171,6 +171,7 @@ func openShiftCmd() *cobra.Command {
 		ocpWorkloads.NewUDNDensityPods(&wh, "cudn-density-pods"),
 		ocpWorkloads.NewUDNDensityPods(&wh, "udn-density-pods"),
 		ocpWorkloads.NewIndex(&wh, fileutils.NewEmbedConfiguration(&ocpConfig, "", metricsProfilesDir, alertsDir, scriptsDir)),
+		ocpWorkloads.NewUDNCNC(&wh),
 		ocpWorkloads.NewPVCDensity(&wh),
 		ocpWorkloads.NewRDSCore(&wh),
 		ocpWorkloads.NewWebBurner(&wh, "web-burner-init"),

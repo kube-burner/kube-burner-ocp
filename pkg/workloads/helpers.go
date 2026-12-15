@@ -38,22 +38,35 @@ import (
 	kubeburnerutil "github.com/kube-burner/kube-burner/v2/pkg/util"
 	"github.com/kube-burner/kube-burner/v2/pkg/util/fileutils"
 	"github.com/kube-burner/kube-burner/v2/pkg/workloads"
+	configv1 "github.com/openshift/api/config/v1"
+	"github.com/openshift/client-go/config/clientset/versioned"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	v1 "k8s.io/api/core/v1"
 	storagev1 "k8s.io/api/storage/v1"
+	kerrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/wait"
+	"k8s.io/client-go/dynamic"
+	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/util/retry"
 )
 
 const (
 	kubeBurnerTestNameLabelKey = "kube-burner.io/test-name"
 	// WorkerNodeSelector is the default node selector for workloads targeting worker nodes
 	WorkerNodeSelector = "node-role.kubernetes.io/worker=,node-role.kubernetes.io/infra!=,node-role.kubernetes.io/workload!="
+)
+
+// Connectivity modes shared by the udn-cnc and cnc-dataplane workloads.
+const (
+	modePair     = "pair"
+	modeMesh     = "mesh"
+	modeMultiply = "multiply"
 )
 
 var (
@@ -81,6 +94,157 @@ func setMetrics(cmd *cobra.Command, metricsProfiles []string) {
 		metricsProfiles = append(metricsProfiles, "metrics-report.yml")
 	}
 	os.Setenv("METRICS", strings.Join(metricsProfiles, ","))
+}
+
+const networkConnectFeatureGate configv1.FeatureGateName = "NetworkConnect"
+
+// waitClusterNetworkConnectCRD enables the NetworkConnect feature gate (which
+// the udn-cnc workload requires and which is only present on beta/dev-preview
+// clusters) and then blocks until the network operator has rolled out and
+// established the ClusterNetworkConnect CRD. The udn-cnc workload cannot create
+// any ClusterNetworkConnect objects until the CRD exists. It returns an error
+// when the feature gate cannot be enabled or the timeout is reached.
+func waitClusterNetworkConnectCRD(cmd *cobra.Command) error {
+	timeout := 20 * time.Minute
+	if v, err := cmd.Flags().GetDuration("cnc-ready-timeout"); err == nil {
+		timeout = v
+	}
+	_, restConfig := config.NewKubeClientProvider("", "").ClientSet(0, 0)
+	openshiftClientset, err := versioned.NewForConfig(restConfig)
+	if err != nil {
+		return fmt.Errorf("error creating OpenShift clientset: %w", err)
+	}
+	if err := enableNetworkConnectFeatureGate(openshiftClientset); err != nil {
+		return err
+	}
+	return waitForCRDEstablished(dynamic.NewForConfigOrDie(restConfig), 5*time.Second, timeout)
+}
+
+const (
+	ovnkubeNamespace = "openshift-ovn-kubernetes"
+	ovnkubeDaemonset = "ovnkube-node"
+	// clusternetworkConnectCRDName is the CRD the udn-cnc workload depends on.
+	clusternetworkConnectCRDName = "clusternetworkconnects.k8s.ovn.org"
+)
+
+// waitOvnkubeDaemonsetRolledOut blocks until the ovnkube-node daemonset is
+// fully rolled out: every node that should run the daemon has it updated and
+// ready. This ensures the network controller on each node is running with the
+// NetworkConnect feature gate before any CUDN/CNC is created. It returns an
+// error when the timeout is reached or the API call fails.
+func waitOvnkubeDaemonsetRolledOut(cmd *cobra.Command) error {
+	timeout := 17 * time.Minute
+	if v, err := cmd.Flags().GetDuration("cnc-ready-timeout"); err == nil {
+		timeout = v
+	}
+	clientset, _ := config.NewKubeClientProvider("", "").ClientSet(0, 0)
+	log.Infof("⏳ Pausing 3m0s to allow the %s/%s rollout to start before checking full rollout (timeout %s)...",
+		ovnkubeNamespace, ovnkubeDaemonset, timeout)
+	time.Sleep(3 * time.Minute)
+	return waitForDaemonsetRolledOut(clientset, 5*time.Second, timeout)
+}
+
+// waitForDaemonsetRolledOut polls the ovnkube-node daemonset until
+// updatedNumberScheduled and numberReady both equal desiredNumberScheduled.
+// A missing daemonset keeps polling (it may not exist yet while the operator
+// rolls out); any other API error fails fast.
+func waitForDaemonsetRolledOut(clientset kubernetes.Interface, pollInterval, timeout time.Duration) error {
+	log.Infof("⏳ Waiting for %s/%s daemonset to be fully rolled out (timeout %s)...", ovnkubeNamespace, ovnkubeDaemonset, timeout)
+	err := wait.PollUntilContextTimeout(context.Background(), pollInterval, timeout, true, func(ctx context.Context) (bool, error) {
+		ds, err := clientset.AppsV1().DaemonSets(ovnkubeNamespace).Get(ctx, ovnkubeDaemonset, metav1.GetOptions{})
+		if err != nil {
+			if kerrors.IsNotFound(err) {
+				log.Debugf("%s/%s daemonset not found yet", ovnkubeNamespace, ovnkubeDaemonset)
+				return false, nil
+			}
+			return false, err
+		}
+		if ds.Status.DesiredNumberScheduled == 0 {
+			log.Debugf("%s/%s daemonset has no nodes scheduled yet", ovnkubeNamespace, ovnkubeDaemonset)
+			return false, nil
+		}
+		if ds.Status.UpdatedNumberScheduled == ds.Status.DesiredNumberScheduled && ds.Status.NumberReady == ds.Status.DesiredNumberScheduled {
+			log.Infof("%s/%s daemonset fully rolled out: %d/%d nodes updated and ready", ovnkubeNamespace, ovnkubeDaemonset, ds.Status.NumberReady, ds.Status.DesiredNumberScheduled)
+			return true, nil
+		}
+		log.Debugf("%s/%s daemonset not fully rolled out yet: updated %d/%d, ready %d/%d", ovnkubeNamespace, ovnkubeDaemonset, ds.Status.UpdatedNumberScheduled, ds.Status.DesiredNumberScheduled, ds.Status.NumberReady, ds.Status.DesiredNumberScheduled)
+		return false, nil
+	})
+	if err != nil {
+		return fmt.Errorf("%s/%s daemonset not fully rolled out within %s: %w", ovnkubeNamespace, ovnkubeDaemonset, timeout, err)
+	}
+	return nil
+}
+
+// enableNetworkConnectFeatureGate ensures the NetworkConnect feature gate is
+// enabled. It is idempotent: when the gate is already present in
+// customNoUpgrade.enabled it makes no change. Otherwise it switches the
+// featureSet to CustomNoUpgrade (which cannot be changed back) and appends the
+// gate, retrying on conflict. This is required because the workload only runs
+// on beta clusters where the gate is not enabled by default.
+func enableNetworkConnectFeatureGate(clientset versioned.Interface) error {
+	return retry.RetryOnConflict(retry.DefaultRetry, func() error {
+		fg, err := clientset.ConfigV1().FeatureGates().Get(context.Background(), "cluster", metav1.GetOptions{})
+		if err != nil {
+			return fmt.Errorf("error getting featuregate cluster: %w", err)
+		}
+		custom := fg.Spec.CustomNoUpgrade
+		if custom == nil {
+			custom = &configv1.CustomFeatureGates{}
+		}
+		// Idempotency: leave the gate untouched when already enabled.
+		for _, name := range custom.Enabled {
+			if name == networkConnectFeatureGate {
+				log.Infof("Feature gate %q is already enabled", networkConnectFeatureGate)
+				return nil
+			}
+		}
+		log.Infof("Enabling feature gate %q (featureSet=CustomNoUpgrade, prevents upgrades)", networkConnectFeatureGate)
+		fg.Spec.FeatureSet = configv1.CustomNoUpgrade
+		custom.Enabled = append(custom.Enabled, networkConnectFeatureGate)
+		fg.Spec.CustomNoUpgrade = custom
+		if _, err := clientset.ConfigV1().FeatureGates().Update(context.Background(), fg, metav1.UpdateOptions{}); err != nil {
+			return fmt.Errorf("error updating featuregate cluster: %w", err)
+		}
+		log.Infof("Feature gate %q enabled", networkConnectFeatureGate)
+		return nil
+	})
+}
+
+// waitForCRDEstablished polls the ClusterNetworkConnect CRD until its
+// Established condition is True. It returns an error when the CRD is not
+// established within the timeout or when the API call fails with a
+// non-NotFound error.
+func waitForCRDEstablished(dyn dynamic.Interface, pollInterval, timeout time.Duration) error {
+	crdGVR := schema.GroupVersionResource{Group: "apiextensions.k8s.io", Version: "v1", Resource: "customresourcedefinitions"}
+	log.Infof("⏳ Waiting for %s CRD to be established (timeout %s)...", clusternetworkConnectCRDName, timeout)
+	err := wait.PollUntilContextTimeout(context.Background(), pollInterval, timeout, true, func(ctx context.Context) (bool, error) {
+		crd, err := dyn.Resource(crdGVR).Get(ctx, clusternetworkConnectCRDName, metav1.GetOptions{})
+		if err != nil {
+			if kerrors.IsNotFound(err) {
+				log.Debugf("%s CRD not found yet", clusternetworkConnectCRDName)
+				return false, nil
+			}
+			return false, err
+		}
+		conds, _, _ := unstructured.NestedSlice(crd.UnstructuredContent(), "status", "conditions")
+		for _, c := range conds {
+			cond, ok := c.(map[string]any)
+			if !ok {
+				continue
+			}
+			if cond["type"] == "Established" && cond["status"] == "True" {
+				log.Infof("%s CRD is established", clusternetworkConnectCRDName)
+				return true, nil
+			}
+		}
+		log.Debugf("%s CRD not established yet", clusternetworkConnectCRDName)
+		return false, nil
+	})
+	if err != nil {
+		return fmt.Errorf("%s CRD not established within %s: %w", clusternetworkConnectCRDName, timeout, err)
+	}
+	return nil
 }
 
 // SetKubeBurnerFlags configures the required environment variables and flags for kube-burner

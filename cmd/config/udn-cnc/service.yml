@@ -1,0 +1,29 @@
+kind: Service
+apiVersion: v1
+metadata:
+  name: cnc-svc
+spec:
+  selector:
+    app: nginx
+  ports:
+  - name: http
+    protocol: TCP
+    port: 8080
+    targetPort: 8080
+  - name: iperf3-tcp
+    protocol: TCP
+    port: 5201
+    targetPort: 5201
+  - name: iperf3-udp
+    protocol: UDP
+    port: 5201
+    targetPort: 5201
+  - name: netserver
+    protocol: TCP
+    port: 12865
+    targetPort: 12865
+  - name: netserver-data
+    protocol: TCP
+    port: 12866
+    targetPort: 12866
+  type: ClusterIP
