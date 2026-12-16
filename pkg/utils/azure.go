@@ -258,7 +258,7 @@ func (p *AzureRouteServerProvider) GetRoutes(ctx context.Context) ([]RouteInfo, 
 		})
 	}
 	wg.Wait()
-	logQueryDurations("Learned routes (T1/T1.5)", durations)
+	logQueryDurations("T1/T1.5", durations)
 	if firstErr != nil {
 		return nil, firstErr
 	}
@@ -370,7 +370,7 @@ func (p *AzureRouteServerProvider) CheckRouteTables(ctx context.Context, subnets
 		})
 	}
 	wg.Wait()
-	logQueryDurations("Effective routes (T3/T3.5)", durations)
+	logQueryDurations("T3/T3.5", durations)
 	// Sightings from NICs that answered are kept, so a failed round loses no timestamps
 	if firstErr != nil {
 		return nil, firstErr

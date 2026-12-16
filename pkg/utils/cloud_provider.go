@@ -93,13 +93,13 @@ func ValidateConnectivity(cloud string, provider BCCRouteServerProvider) error {
 	ctx := context.Background()
 	routes, err := provider.GetRoutes(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to query Route Server: %w", err)
+		return fmt.Errorf("T1/T1.5 query failed: %w", err)
 	}
-	log.Infof("%s Route Server reachable: %d routes", cloud, len(routes))
+	log.Infof("%s T1/T1.5 query works: %d routes", cloud, len(routes))
 
 	if _, err := provider.CheckRouteTables(ctx, nil); err != nil {
-		return fmt.Errorf("failed to query route tables: %w", err)
+		return fmt.Errorf("T3/T3.5 query failed: %w", err)
 	}
-	log.Infof("%s route tables reachable", cloud)
+	log.Infof("%s T3/T3.5 query works", cloud)
 	return nil
 }

@@ -302,12 +302,12 @@ func (r *raLatencyBCC) handleBGPRoutingUpdate(_, newObj any) {
 			case conditionNetworkCreated:
 				if route.t0_NetworkCreated.IsZero() {
 					route.t0_NetworkCreated = now
-					log.Debugf("T0: Network for subnet %s created at %v", subnet, now)
+					log.Debugf("T0: subnet %s at %v", subnet, now)
 				}
 			case conditionRACreated:
 				if route.t0_5_RACreated.IsZero() {
 					route.t0_5_RACreated = now
-					log.Debugf("T0.5: RouteAdvertisements for subnet %s created at %v", subnet, now)
+					log.Debugf("T0.5: subnet %s at %v", subnet, now)
 				}
 			}
 		}
@@ -323,7 +323,7 @@ func (r *raLatencyBCC) routeServerWorker(baselineReadCh chan<- error, routeTable
 	read := func(isBaseline bool) error {
 		routes, err := r.routeProvider.GetRoutes(context.Background())
 		if err != nil {
-			log.Warnf("BCC Route Server query failed: %v", err)
+			log.Warnf("T1/T1.5 query failed: %v", err)
 			return err
 		}
 		now := time.Now().UTC()
@@ -379,7 +379,7 @@ func (r *raLatencyBCC) routeServerWorker(baselineReadCh chan<- error, routeTable
 		case <-ticker.C:
 			if r.routeServerPending() {
 				if err := read(false); isNoPeersError(err) {
-					log.Infof("Stopping route server polling: %v", err)
+					log.Infof("Stopping T1/T1.5 polling: %v", err)
 					return
 				}
 			}
@@ -400,13 +400,13 @@ func (r *raLatencyBCC) recordRouteServer(route utils.RouteInfo, now time.Time) (
 		if !route.FirstSeen.IsZero() {
 			d.t1_Rib = route.FirstSeen
 		}
-		log.Debugf("T1: Route %s in RIB at %v", route.Prefix, d.t1_Rib)
+		log.Debugf("T1: subnet %s at %v", route.Prefix, d.t1_Rib)
 	}
 
 	// A route completes once it has both T1.5 and T3.5, which come from independent queries
 	if !route.AllSeen.IsZero() && d.t1_5_AllPeers.IsZero() {
 		d.t1_5_AllPeers = route.AllSeen
-		log.Debugf("T1.5: Route %s in RIB from all BGP peers at %v", route.Prefix, route.AllSeen)
+		log.Debugf("T1.5: subnet %s at %v", route.Prefix, route.AllSeen)
 		if !d.t3_5_AllTables.IsZero() {
 			r.detectedRouteCount.Add(1)
 		}
@@ -414,7 +414,7 @@ func (r *raLatencyBCC) recordRouteServer(route utils.RouteInfo, now time.Time) (
 
 	if route.InFIB && d.t2_Fib.IsZero() {
 		d.t2_Fib = now
-		log.Debugf("T2: Route %s in FIB at %v", route.Prefix, now)
+		log.Debugf("T2: subnet %s at %v", route.Prefix, now)
 		return true
 	}
 	return false
@@ -474,7 +474,7 @@ func (r *raLatencyBCC) routeTableWorker(routeTableCheckCh <-chan struct{}) {
 		// One provider call covers all pending subnets
 		found, err := r.routeProvider.CheckRouteTables(context.Background(), pendingSubnets)
 		if err != nil {
-			log.Warnf("route table query failed: %v", err)
+			log.Warnf("T3/T3.5 query failed: %v", err)
 			return
 		}
 
@@ -495,7 +495,7 @@ func (r *raLatencyBCC) routeTableWorker(routeTableCheckCh <-chan struct{}) {
 					route.t2_Fib = status.FirstSeen
 				}
 				route.t3_RouteTable = status.FirstSeen
-				log.Debugf("T3: Route %s found in route table at %v", subnet, status.FirstSeen)
+				log.Debugf("T3: subnet %s at %v", subnet, status.FirstSeen)
 			}
 			if !status.AllSeen.IsZero() && route.t3_5_AllTables.IsZero() {
 				// On AWS, T3.5 comes from the route server's installation status and T3 from the route tables;
@@ -504,7 +504,7 @@ func (r *raLatencyBCC) routeTableWorker(routeTableCheckCh <-chan struct{}) {
 				if route.t3_5_AllTables.Before(route.t3_RouteTable) {
 					route.t3_5_AllTables = route.t3_RouteTable
 				}
-				log.Debugf("T3.5: Route %s found in all route tables at %v", subnet, route.t3_5_AllTables)
+				log.Debugf("T3.5: subnet %s at %v", subnet, route.t3_5_AllTables)
 				if !route.t1_5_AllPeers.IsZero() {
 					r.detectedRouteCount.Add(1)
 				}
@@ -540,7 +540,7 @@ func (r *raLatencyBCC) startMonitoring() error {
 	r.routeTimes = map[string]*detectedRoute{}
 
 	if r.routeProvider == nil {
-		return fmt.Errorf("no Route Server provider configured")
+		return fmt.Errorf("no cloud provider configured")
 	}
 	// The provider is shared with the workload's validation and earlier jobs; their sightings could
 	// belong to routes of a previous run that are still being withdrawn, and would corrupt T1/T1.5/T3.5
@@ -553,10 +553,10 @@ func (r *raLatencyBCC) startMonitoring() error {
 	go r.routeServerWorker(baselineReadCh, routeTableCheckCh)
 	if err := <-baselineReadCh; err != nil {
 		r.wg.Wait()
-		return fmt.Errorf("failed to read initial Route Server baseline: %w", err)
+		return fmt.Errorf("failed to read the initial T1/T1.5 baseline: %w", err)
 	}
 
-	log.Infof("Starting route table worker")
+	log.Infof("Starting T3/T3.5 polling")
 	r.wg.Add(1)
 	go r.routeTableWorker(routeTableCheckCh)
 
@@ -646,7 +646,7 @@ func (r *raLatencyBCC) recordT4(subnet, podIP string, assignedTime time.Time) {
 	if _, loaded := r.podTimes.LoadOrStore(subnet, &podMeasurement{podIP: podIP, t4_PodIPAssigned: assignedTime}); loaded {
 		return
 	}
-	log.Debugf("T4: Pod IP %s assigned from subnet %s at %v", podIP, subnet, assignedTime)
+	log.Debugf("T4: pod %s in subnet %s at %v", podIP, subnet, assignedTime)
 	select {
 	case r.podIPCh <- podIPNotification{subnet: subnet, podIP: podIP}:
 	default:
@@ -906,7 +906,7 @@ func (r *raLatencyBCC) pingUntilReachable(podIP, subnet string) {
 			val, _ := r.podTimes.Load(subnet) // stored by recordT4 before the ping started
 			val.(*podMeasurement).t5_PingSuccess = now
 			r.t5SuccessCount.Add(1)
-			log.Infof("T5: Pod %s reachable at %v", podIP, now)
+			log.Infof("T5: pod %s at %v", podIP, now)
 			return
 		}
 		select {
