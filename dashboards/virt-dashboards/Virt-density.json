@@ -1,43 +1,4 @@
 {
-  "__elements": {},
-  "__requires": [
-    {
-      "type": "panel",
-      "id": "barchart",
-      "name": "Bar chart",
-      "version": ""
-    },
-    {
-      "type": "datasource",
-      "id": "elasticsearch",
-      "name": "Elasticsearch",
-      "version": "1.0.0"
-    },
-    {
-      "type": "grafana",
-      "id": "grafana",
-      "name": "Grafana",
-      "version": "12.1.0"
-    },
-    {
-      "type": "panel",
-      "id": "stat",
-      "name": "Stat",
-      "version": ""
-    },
-    {
-      "type": "panel",
-      "id": "table",
-      "name": "Table",
-      "version": ""
-    },
-    {
-      "type": "panel",
-      "id": "text",
-      "name": "Text",
-      "version": ""
-    }
-  ],
   "annotations": {
     "list": [
       {
@@ -57,10 +18,14 @@
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 0,
-  "id": null,
+  "id": 25,
   "links": [],
   "panels": [
     {
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
       "gridPos": {
         "h": 10,
         "w": 24,
@@ -74,10 +39,11 @@
           "showLineNumbers": false,
           "showMiniMap": false
         },
-        "content": "# **\ud83d\ude80 kube-burner-ocp virt density benchmark dashboard**\n\nThis dashboard provides deep insights into the results of the virt-density benchmark execution using kube-burner-ocp. For a deep dive into workload parameters and metric definitions, refer to the [official kube-burner-ocp documentation](https://kube-burner.github.io/kube-burner-ocp/latest/#virt-density).\n\n### \u2699\ufe0f How to configure your view\n\nUse the dropdown selectors at the top of the dashboard to filter the results:\n\n- **Run UUID \ud83d\udd3d:** Select the unique identifier for your benchmark execution to filter all visualizations for that specific test run.\n- **Latency Percentile \ud83d\udcca:** Toggle between median (50th) for typical performance or tail latencies (90th/95th/99th) to identify worst-case bottlenecks in your infrastructure.\n\n\ud83d\udccc **NOTE:**\n- All latency metrics in this dashboard are reported in seconds.\n- Since the OS image is pulled directly into the `virt-launcher` pod\u2019s local directory (typically on the node\u2019s root disk), no DataVolumes or PVCs are created or bound for this scenario.",
+        "content": "# **🚀 kube-burner-ocp virt density benchmark dashboard**\n\nThis dashboard provides deep insights into the results of the virt-density benchmark execution using kube-burner-ocp. For a deep dive into workload parameters and metric definitions, refer to the [official kube-burner-ocp documentation](https://kube-burner.github.io/kube-burner-ocp/latest/#virt-density).\n\n### ⚙️ How to configure your view\n\nUse the dropdown selectors at the top of the dashboard to filter the results:\n\n- **Run UUID 🔽:** Select the unique identifier for your benchmark execution to filter all visualizations for that specific test run.\n- **Latency Percentile 📊:** Toggle between median (50th) for typical performance or tail latencies (90th/95th/99th) to identify worst-case bottlenecks in your infrastructure.\n\n📌 **NOTE:**\n- All latency metrics in this dashboard are reported in seconds.\n- Since the OS image is pulled directly into the `virt-launcher` pod’s local directory (typically on the node’s root disk), no DataVolumes or PVCs are created or bound for this scenario.",
         "mode": "markdown"
       },
       "pluginVersion": "12.1.0",
+      "title": "",
       "type": "text"
     },
     {
@@ -443,7 +409,7 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 14,
+        "h": 10,
         "w": 24,
         "x": 0,
         "y": 16
@@ -499,10 +465,13 @@
               "clusterName": true,
               "clusterType": true,
               "controlPlaneArch": true,
+              "distribution": true,
               "elapsedTime": true,
               "endTimestamp": true,
+              "fips": true,
               "highlight": true,
               "id": true,
+              "ipsec": true,
               "ipsecMode": true,
               "jobConfig.burst": true,
               "jobConfig.churnConfig.delay": true,
@@ -539,9 +508,11 @@
               "labels.service": true,
               "labels.verb": true,
               "masterNodesCount": true,
+              "masterNodesType": false,
               "metadata.ocpMajorVersion": true,
               "metadata.ocpVersion": true,
               "metricName": true,
+              "microshift": true,
               "ocpMajorVersion": true,
               "ocpVersion": true,
               "passed": true,
@@ -550,13 +521,17 @@
               "query": true,
               "sdnType": true,
               "sort": true,
+              "stream": true,
               "timestamp": true,
               "totalNodes": true,
               "uuid": true,
               "value": true,
               "version": true,
               "workerArch": true,
-              "workerNodesCount": true
+              "workerNodesCount": true,
+              "workloadFlags.cleanup": false,
+              "workloadFlags.sshCheck": false,
+              "workloadFlags.sshKeyPath": false
             },
             "includeByName": {},
             "indexByName": {},
@@ -566,12 +541,18 @@
               "workloadFlags.churnDuration": "--churn-duration",
               "workloadFlags.churnMode": "--churn-mode",
               "workloadFlags.churnPercent": "--churn-percent",
+              "workloadFlags.cleanup": "--cleanup",
               "workloadFlags.deletionStrategy": "--deletion-strategy",
               "workloadFlags.iterationsPerNamespace": "--iterations-per-namespace",
               "workloadFlags.metricsProfile": "--metrics-profile",
               "workloadFlags.mounts": "--mounts",
               "workloadFlags.namespacedIterations": "--namespaced-iterations",
+              "workloadFlags.selector": "--selector",
+              "workloadFlags.sshCheck": "--ssh-check",
+              "workloadFlags.sshKeyPath": "--ssh-key-path",
+              "workloadFlags.vmCpu": "--vm-cpu",
               "workloadFlags.vmImage": "--vm-image",
+              "workloadFlags.vmMemory": "--vm-memory",
               "workloadFlags.vmiReadyThreshold": "--vmi-ready-threshold",
               "workloadFlags.vmsPerNode": "--vms-per-node"
             }
@@ -580,7 +561,7 @@
         {
           "id": "transpose",
           "options": {
-            "firstFieldName": "--churn-cycles"
+            "firstFieldName": ""
           }
         }
       ],
@@ -615,7 +596,7 @@
         "h": 5,
         "w": 24,
         "x": 0,
-        "y": 30
+        "y": 26
       },
       "id": 36,
       "options": {
@@ -731,7 +712,7 @@
         "h": 6,
         "w": 12,
         "x": 0,
-        "y": 35
+        "y": 31
       },
       "id": 3,
       "options": {
@@ -850,7 +831,7 @@
         "h": 6,
         "w": 12,
         "x": 12,
-        "y": 35
+        "y": 31
       },
       "id": 37,
       "options": {
@@ -938,7 +919,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 41
+        "y": 37
       },
       "id": 29,
       "panels": [],
@@ -981,9 +962,9 @@
         "h": 5,
         "w": 12,
         "x": 0,
-        "y": 42
+        "y": 38
       },
-      "id": 32,
+      "id": 52,
       "options": {
         "colorMode": "value",
         "graphMode": "area",
@@ -1039,7 +1020,7 @@
           "timeField": "timestamp"
         }
       ],
-      "title": "Avg VM ready latency (s)",
+      "title": "Avg VMI ready latency (s)",
       "transformations": [
         {
           "id": "reduce",
@@ -1079,7 +1060,7 @@
         {
           "id": "calculateField",
           "options": {
-            "alias": "Avg VM ready latency (s)",
+            "alias": "Avg VMI ready latency (s)",
             "binary": {
               "left": {
                 "matcher": {
@@ -1151,9 +1132,9 @@
         "h": 5,
         "w": 12,
         "x": 12,
-        "y": 42
+        "y": 38
       },
-      "id": 33,
+      "id": 53,
       "options": {
         "colorMode": "value",
         "graphMode": "area",
@@ -1210,7 +1191,7 @@
           "timeField": "timestamp"
         }
       ],
-      "title": "P$percentile VM ready latency (s)",
+      "title": "P$percentile VMI ready latency (s)",
       "transformations": [
         {
           "id": "calculateField",
@@ -1306,7 +1287,7 @@
           "id": "renameByRegex",
           "options": {
             "regex": ".*",
-            "renamePattern": "P${percentile} VM ready latency (s)"
+            "renamePattern": "P${percentile} VMI ready latency (s)"
           }
         }
       ],
@@ -1383,7 +1364,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 47
+        "y": 43
       },
       "id": 51,
       "options": {
@@ -1477,7 +1458,7 @@
         {
           "id": "calculateField",
           "options": {
-            "alias": "VM ready latency",
+            "alias": "VMI ready latency",
             "binary": {
               "left": {
                 "matcher": {
@@ -1539,7 +1520,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 55
+        "y": 51
       },
       "id": 44,
       "panels": [],
@@ -1617,7 +1598,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 56
+        "y": 52
       },
       "id": 38,
       "options": {
@@ -1776,7 +1757,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 64
+        "y": 60
       },
       "id": 39,
       "options": {
@@ -1840,7 +1821,7 @@
           "timeField": "timestamp"
         }
       ],
-      "title": "VM ready latency per host (Average)",
+      "title": "VMI ready latency per host (Average)",
       "transformations": [
         {
           "id": "calculateField",
@@ -1870,7 +1851,7 @@
         {
           "id": "calculateField",
           "options": {
-            "alias": "VM ready latency",
+            "alias": "VMI ready latency",
             "binary": {
               "left": {
                 "matcher": {
@@ -2019,7 +2000,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 72
+        "y": 68
       },
       "id": 40,
       "options": {
@@ -2094,7 +2075,7 @@
           "timeField": "timestamp"
         }
       ],
-      "title": "VM ready latency per host  (Percentile $percentile)",
+      "title": "VMI ready latency per host  (Percentile $percentile)",
       "transformations": [
         {
           "id": "calculateField",
@@ -2204,7 +2185,7 @@
           "id": "renameByRegex",
           "options": {
             "regex": ".*VM.*",
-            "renamePattern": "P${percentile} VM ready latency"
+            "renamePattern": "P${percentile} VMI ready latency"
           }
         },
         {
@@ -2222,27 +2203,32 @@
       "type": "barchart"
     }
   ],
+  "preload": false,
   "schemaVersion": 41,
   "tags": [],
   "templating": {
     "list": [
       {
-        "current": {},
+        "current": {
+          "text": "elasticsearch",
+          "value": "27a45806-e0ef-41ae-a96b-1c4239ce8903"
+        },
         "description": "Elasticsearch datasource used by all panels",
         "includeAll": false,
         "label": "Datasource",
-        "multi": false,
         "name": "DS_ELASTICSEARCH",
         "options": [],
         "query": "elasticsearch",
-        "queryValue": "",
         "refresh": 1,
         "regex": "",
         "type": "datasource"
       },
       {
         "allowCustomValue": false,
-        "current": {},
+        "current": {
+          "text": "f7918f32-22f7-4c37-998d-586a83d4f47e",
+          "value": "f7918f32-22f7-4c37-998d-586a83d4f47e"
+        },
         "datasource": {
           "type": "elasticsearch",
           "uid": "${DS_ELASTICSEARCH}"
@@ -2301,7 +2287,6 @@
   "timepicker": {},
   "timezone": "browser",
   "title": "kube-burner-virt-density-benchmark",
-  "uid": "5fee4fed-2c3f-437f-8735-a54dd61e7505",
-  "version": 2,
-  "weekStart": ""
+  "uid": "6892a956-41d9-4b69-977f-60fbfbb846da",
+  "version": 4
 }
