@@ -1,49 +1,4 @@
 {
-  "__elements": {},
-  "__requires": [
-    {
-      "type": "panel",
-      "id": "barchart",
-      "name": "Bar chart",
-      "version": ""
-    },
-    {
-      "type": "datasource",
-      "id": "elasticsearch",
-      "name": "Elasticsearch",
-      "version": "1.0.0"
-    },
-    {
-      "type": "grafana",
-      "id": "grafana",
-      "name": "Grafana",
-      "version": "12.1.0"
-    },
-    {
-      "type": "panel",
-      "id": "piechart",
-      "name": "Pie chart",
-      "version": ""
-    },
-    {
-      "type": "panel",
-      "id": "stat",
-      "name": "Stat",
-      "version": ""
-    },
-    {
-      "type": "panel",
-      "id": "table",
-      "name": "Table",
-      "version": ""
-    },
-    {
-      "type": "panel",
-      "id": "text",
-      "name": "Text",
-      "version": ""
-    }
-  ],
   "annotations": {
     "list": [
       {
@@ -63,10 +18,14 @@
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 0,
-  "id": null,
+  "id": 14,
   "links": [],
   "panels": [
     {
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
       "gridPos": {
         "h": 10,
         "w": 24,
@@ -80,10 +39,11 @@
           "showLineNumbers": false,
           "showMiniMap": false
         },
-        "content": "# **\ud83d\ude80 kube-burner-ocp virt ephemeral restart benchmark dashboard**\n\nThis dashboard provides deep insights into the results of the virt-ephemeral-restart benchmark execution using kube-burner-ocp. For a deep dive into workload parameters and metric definitions, refer to the [official kube-burner-ocp documentation](https://kube-burner.github.io/kube-burner-ocp/latest/#virt-ephemeral-restart).\n\n### \u2699\ufe0f How to configure your view\n\nUse the dropdown selectors at the top of the dashboard to filter the results:\n\n- **Run UUID \ud83d\udd3d:** Select the unique identifier for your benchmark execution to filter all visualizations for that specific test run.\n- **Latency Percentile \ud83d\udcca:** Toggle between median (50th) for typical performance or tail latencies (90th/95th/99th) to identify worst-case bottlenecks in your infrastructure.\n\n\ud83d\udccc **NOTE:**\n- All latency metrics in this dashboard are reported in seconds.\n- Since the OS image is pulled directly into the `virt-launcher` pod\u2019s local directory (typically on the node\u2019s root disk), no DataVolumes or PVCs are created or bound for this scenario.",
+        "content": "# **🚀 kube-burner-ocp virt ephemeral restart benchmark dashboard**\n\nThis dashboard provides deep insights into the results of the virt-ephemeral-restart benchmark execution using kube-burner-ocp. For a deep dive into workload parameters and metric definitions, refer to the [official kube-burner-ocp documentation](https://kube-burner.github.io/kube-burner-ocp/latest/#virt-ephemeral-restart).\n\n### ⚙️ How to configure your view\n\nUse the dropdown selectors at the top of the dashboard to filter the results:\n\n- **Run UUID 🔽:** Select the unique identifier for your benchmark execution to filter all visualizations for that specific test run.\n- **Latency Percentile 📊:** Toggle between median (50th) for typical performance or tail latencies (90th/95th/99th) to identify worst-case bottlenecks in your infrastructure.\n\n📌 **NOTE:**\n- All latency metrics in this dashboard are reported in seconds.\n- Since the OS image is pulled directly into the `virt-launcher` pod’s local directory (typically on the node’s root disk), no DataVolumes or PVCs are created or bound for this scenario.",
         "mode": "markdown"
       },
       "pluginVersion": "12.1.0",
+      "title": "",
       "type": "text"
     },
     {
@@ -445,7 +405,7 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 11,
+        "h": 10,
         "w": 24,
         "x": 0,
         "y": 16
@@ -501,10 +461,13 @@
               "clusterName": true,
               "clusterType": true,
               "controlPlaneArch": true,
+              "distribution": true,
               "elapsedTime": true,
               "endTimestamp": true,
+              "fips": true,
               "highlight": true,
               "id": true,
+              "ipsec": true,
               "ipsecMode": true,
               "jobConfig.burst": true,
               "jobConfig.churnConfig": true,
@@ -528,7 +491,9 @@
               "jobConfig.waitWhenFinished": true,
               "k8sVersion": true,
               "masterNodesCount": true,
+              "masterNodesType": false,
               "metricName": true,
+              "microshift": true,
               "ocpMajorVersion": true,
               "ocpVersion": true,
               "passed": true,
@@ -536,31 +501,38 @@
               "publish": true,
               "sdnType": true,
               "sort": true,
+              "stream": true,
               "timestamp": true,
               "totalNodes": true,
               "uuid": true,
               "version": true,
               "workerArch": true,
-              "workerNodesCount": true
+              "workerNodesCount": true,
+              "workloadFlags.cleanup": false
             },
             "includeByName": {},
             "indexByName": {},
             "renameByName": {
               "workloadFlags.accessMode": "--access-mode",
+              "workloadFlags.cleanup": "--cleanup",
               "workloadFlags.iterationVms": "--iteration-vms",
               "workloadFlags.iterations": "--iterations",
               "workloadFlags.metricsProfile": "--metrics-profile",
               "workloadFlags.namespace": "--namespace",
+              "workloadFlags.selector": "--selector",
               "workloadFlags.sshKeyPath": "--ssh-key-path",
               "workloadFlags.storageClass": "--storage-class",
-              "workloadFlags.useSnapshot": "--use-snapshot"
+              "workloadFlags.useSnapshot": "--use-snapshot",
+              "workloadFlags.vmCpu": "--vm-cpu",
+              "workloadFlags.vmImage": "--vm-image",
+              "workloadFlags.vmMemory": "--vm-memory"
             }
           }
         },
         {
           "id": "transpose",
           "options": {
-            "firstFieldName": "--access-mode"
+            "firstFieldName": ""
           }
         }
       ],
@@ -595,7 +567,7 @@
         "h": 5,
         "w": 24,
         "x": 0,
-        "y": 27
+        "y": 26
       },
       "id": 36,
       "options": {
@@ -711,7 +683,7 @@
         "h": 6,
         "w": 8,
         "x": 0,
-        "y": 32
+        "y": 31
       },
       "id": 82,
       "options": {
@@ -852,7 +824,7 @@
         "h": 6,
         "w": 8,
         "x": 8,
-        "y": 32
+        "y": 31
       },
       "id": 46,
       "options": {
@@ -971,7 +943,7 @@
         "h": 6,
         "w": 8,
         "x": 16,
-        "y": 32
+        "y": 31
       },
       "id": 37,
       "options": {
@@ -1124,7 +1096,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 38
+        "y": 37
       },
       "id": 60,
       "options": {
@@ -1445,7 +1417,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 46
+        "y": 45
       },
       "id": 57,
       "panels": [],
@@ -1473,11 +1445,11 @@
               },
               {
                 "color": "#EAB839",
-                "value": 25
+                "value": 60
               },
               {
                 "color": "red",
-                "value": 50
+                "value": 120
               }
             ]
           }
@@ -1488,7 +1460,7 @@
         "h": 5,
         "w": 8,
         "x": 0,
-        "y": 47
+        "y": 46
       },
       "id": 67,
       "options": {
@@ -1610,11 +1582,11 @@
               },
               {
                 "color": "#EAB839",
-                "value": 25
+                "value": 60
               },
               {
                 "color": "red",
-                "value": 50
+                "value": 120
               }
             ]
           }
@@ -1625,7 +1597,7 @@
         "h": 5,
         "w": 8,
         "x": 8,
-        "y": 47
+        "y": 46
       },
       "id": 69,
       "options": {
@@ -1747,11 +1719,11 @@
               },
               {
                 "color": "#EAB839",
-                "value": 25
+                "value": 60
               },
               {
                 "color": "red",
-                "value": 50
+                "value": 120
               }
             ]
           }
@@ -1762,7 +1734,7 @@
         "h": 5,
         "w": 8,
         "x": 16,
-        "y": 47
+        "y": 46
       },
       "id": 68,
       "options": {
@@ -1868,7 +1840,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 52
+        "y": 51
       },
       "id": 56,
       "panels": [],
@@ -1896,11 +1868,11 @@
               },
               {
                 "color": "#EAB839",
-                "value": 25
+                "value": 120
               },
               {
                 "color": "red",
-                "value": 50
+                "value": 180
               }
             ]
           }
@@ -1911,7 +1883,7 @@
         "h": 5,
         "w": 8,
         "x": 0,
-        "y": 53
+        "y": 52
       },
       "id": 32,
       "options": {
@@ -1957,11 +1929,6 @@
               "field": "vmReadyLatency",
               "id": "1",
               "type": "avg"
-            },
-            {
-              "field": "vmiCreatedLatency",
-              "id": "3",
-              "type": "avg"
             }
           ],
           "query": "jobName.keyword:\"create-vms\" AND metricName.keyword:\"vmiLatencyMeasurement\" AND uuid:\"$uuid\"",
@@ -1984,37 +1951,12 @@
         {
           "id": "calculateField",
           "options": {
-            "alias": "Avg VM ready latency",
-            "binary": {
-              "left": {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Average vmReadyLatency"
-                }
-              },
-              "operator": "-",
-              "right": {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Average vmiCreatedLatency"
-                }
-              }
-            },
-            "mode": "binary",
-            "reduce": {
-              "reducer": "sum"
-            }
-          }
-        },
-        {
-          "id": "calculateField",
-          "options": {
             "alias": "Avg VM ready latency (s)",
             "binary": {
               "left": {
                 "matcher": {
                   "id": "byName",
-                  "options": "Avg VM ready latency"
+                  "options": "Average"
                 }
               },
               "operator": "/",
@@ -2032,6 +1974,7 @@
           "id": "organize",
           "options": {
             "excludeByName": {
+              "Average": true,
               "Average vmReadyLatency": true,
               "Average vmiCreatedLatency": true,
               "Avg VM Ready Latency": true,
@@ -2067,11 +2010,11 @@
               },
               {
                 "color": "#EAB839",
-                "value": 25
+                "value": 120
               },
               {
                 "color": "red",
-                "value": 50
+                "value": 180
               }
             ]
           }
@@ -2082,9 +2025,9 @@
         "h": 5,
         "w": 8,
         "x": 8,
-        "y": 53
+        "y": 52
       },
-      "id": 63,
+      "id": 89,
       "options": {
         "colorMode": "value",
         "graphMode": "area",
@@ -2105,54 +2048,73 @@
       "pluginVersion": "12.1.0",
       "targets": [
         {
-          "alias": "Avg DV Ready Latency",
+          "alias": "P$percentile VM Ready Latency",
           "bucketAggs": [
             {
-              "field": "timestamp",
+              "field": "vmiName.keyword",
               "id": "2",
               "settings": {
-                "interval": "auto"
+                "min_doc_count": "1",
+                "order": "desc",
+                "orderBy": "_term",
+                "size": "1000"
               },
-              "type": "date_histogram"
+              "type": "terms"
             }
           ],
           "datasource": {
             "type": "elasticsearch",
             "uid": "${DS_ELASTICSEARCH}"
           },
+          "hide": false,
           "metrics": [
             {
-              "field": "dvReadyLatency",
+              "field": "vmReadyLatency",
               "id": "1",
               "type": "avg"
             }
           ],
-          "query": "jobName.keyword:\"create-vms\" AND metricName.keyword:\"dvLatencyMeasurement\" AND uuid:\"$uuid\"",
-          "refId": "A",
+          "query": "jobName.keyword:\"create-vms\" AND metricName.keyword:\"vmiLatencyMeasurement\" AND uuid:\"$uuid\"",
+          "refId": "B",
           "timeField": "timestamp"
         }
       ],
-      "title": "Avg DV ready latency (s)",
+      "title": "P${percentile} VM ready latency (s)",
       "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "vmiName.keyword": true
+            },
+            "includeByName": {},
+            "indexByName": {},
+            "renameByName": {}
+          }
+        },
         {
           "id": "reduce",
           "options": {
-            "includeTimeField": false,
-            "mode": "reduceFields",
             "reducers": [
-              "mean"
+              "p50",
+              "p90",
+              "p95",
+              "p99"
             ]
           }
         },
         {
+          "id": "labelsToFields",
+          "options": {}
+        },
+        {
           "id": "calculateField",
           "options": {
-            "alias": "Avg DV ready latency (s)",
             "binary": {
               "left": {
                 "matcher": {
-                  "id": "byName",
-                  "options": "Avg DV Ready Latency"
+                  "id": "byType",
+                  "options": "number"
                 }
               },
               "operator": "/",
@@ -2170,13 +2132,35 @@
           "id": "organize",
           "options": {
             "excludeByName": {
-              "Avg DV Bound Latency": true,
-              "Avg DV Ready Latency": true,
-              "Avg VM Ready Latency": true
+              "50th %": true,
+              "90th %": true,
+              "95th %": true,
+              "99th %": true
             },
             "includeByName": {},
             "indexByName": {},
-            "renameByName": {}
+            "renameByName": {
+              "50th % / 1000": "50",
+              "90th % / 1000": "90",
+              "95th % / 1000": "95",
+              "99th % / 1000": "99"
+            }
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "byVariable": true,
+            "include": {
+              "variable": "$percentile"
+            }
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": ".*",
+            "renamePattern": "P${percentile} VM ready latency (s)"
           }
         }
       ],
@@ -2208,7 +2192,7 @@
         "h": 10,
         "w": 8,
         "x": 16,
-        "y": 53
+        "y": 52
       },
       "id": 84,
       "options": {
@@ -2292,7 +2276,7 @@
           "timeField": "timestamp"
         }
       ],
-      "title": "VM provisioning lifecycle breakdown",
+      "title": "VMI provisioning lifecycle breakdown",
       "transformations": [
         {
           "id": "reduce",
@@ -2585,11 +2569,11 @@
               },
               {
                 "color": "#EAB839",
-                "value": 25
+                "value": 120
               },
               {
                 "color": "red",
-                "value": 50
+                "value": 180
               }
             ]
           }
@@ -2598,9 +2582,317 @@
       },
       "gridPos": {
         "h": 5,
-        "w": 8,
+        "w": 4,
         "x": 0,
-        "y": 58
+        "y": 57
+      },
+      "id": 88,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": false
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "alias": "vmReadyLatency",
+          "bucketAggs": [
+            {
+              "field": "vmiName.keyword",
+              "id": "2",
+              "settings": {
+                "min_doc_count": "1",
+                "order": "desc",
+                "orderBy": "_term",
+                "size": "1000"
+              },
+              "type": "terms"
+            }
+          ],
+          "datasource": {
+            "type": "elasticsearch",
+            "uid": "${DS_ELASTICSEARCH}"
+          },
+          "metrics": [
+            {
+              "field": "vmReadyLatency",
+              "id": "1",
+              "type": "avg"
+            },
+            {
+              "field": "vmiCreatedLatency",
+              "id": "3",
+              "type": "avg"
+            }
+          ],
+          "query": "jobName.keyword:\"create-vms\" AND metricName.keyword:\"vmiLatencyMeasurement\" AND uuid:\"$uuid\"",
+          "refId": "A",
+          "timeField": "timestamp"
+        }
+      ],
+      "title": "Avg VMI ready latency (s)",
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "includeTimeField": false,
+            "mode": "reduceFields",
+            "reducers": [
+              "mean"
+            ]
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "alias": "Avg VMI ready latency",
+            "binary": {
+              "left": {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Average vmReadyLatency"
+                }
+              },
+              "operator": "-",
+              "right": {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Average vmiCreatedLatency"
+                }
+              }
+            },
+            "mode": "binary",
+            "reduce": {
+              "reducer": "sum"
+            }
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "alias": "Avg VMI ready latency (s)",
+            "binary": {
+              "left": {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Avg VMI ready latency"
+                }
+              },
+              "operator": "/",
+              "right": {
+                "fixed": "1000"
+              }
+            },
+            "mode": "binary",
+            "reduce": {
+              "reducer": "sum"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Average vmReadyLatency": true,
+              "Average vmiCreatedLatency": true,
+              "Avg VM Ready Latency": true,
+              "Avg VM ready latency": true,
+              "Avg VMI ready latency": true,
+              "vmiName.keyword": true
+            },
+            "includeByName": {},
+            "indexByName": {},
+            "renameByName": {}
+          }
+        }
+      ],
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "elasticsearch",
+        "uid": "${DS_ELASTICSEARCH}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "#EAB839",
+                "value": 60
+              },
+              {
+                "color": "red",
+                "value": 120
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 4,
+        "y": 57
+      },
+      "id": 63,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": false
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "alias": "Avg DV Ready Latency",
+          "bucketAggs": [
+            {
+              "field": "timestamp",
+              "id": "2",
+              "settings": {
+                "interval": "auto"
+              },
+              "type": "date_histogram"
+            }
+          ],
+          "datasource": {
+            "type": "elasticsearch",
+            "uid": "${DS_ELASTICSEARCH}"
+          },
+          "metrics": [
+            {
+              "field": "dvReadyLatency",
+              "id": "1",
+              "type": "avg"
+            }
+          ],
+          "query": "jobName.keyword:\"create-vms\" AND metricName.keyword:\"dvLatencyMeasurement\" AND uuid:\"$uuid\"",
+          "refId": "A",
+          "timeField": "timestamp"
+        }
+      ],
+      "title": "Avg DV ready latency (s)",
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "includeTimeField": false,
+            "mode": "reduceFields",
+            "reducers": [
+              "mean"
+            ]
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "alias": "Avg DV ready latency (s)",
+            "binary": {
+              "left": {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Avg DV Ready Latency"
+                }
+              },
+              "operator": "/",
+              "right": {
+                "fixed": "1000"
+              }
+            },
+            "mode": "binary",
+            "reduce": {
+              "reducer": "sum"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Avg DV Bound Latency": true,
+              "Avg DV Ready Latency": true,
+              "Avg VM Ready Latency": true
+            },
+            "includeByName": {},
+            "indexByName": {},
+            "renameByName": {}
+          }
+        }
+      ],
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "elasticsearch",
+        "uid": "${DS_ELASTICSEARCH}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "#EAB839",
+                "value": 120
+              },
+              {
+                "color": "red",
+                "value": 180
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 8,
+        "y": 57
       },
       "id": 55,
       "options": {
@@ -2659,7 +2951,7 @@
           "timeField": "timestamp"
         }
       ],
-      "title": "P${percentile} VM ready latency (s)",
+      "title": "P${percentile} VMI ready latency (s)",
       "transformations": [
         {
           "id": "calculateField",
@@ -2755,7 +3047,7 @@
           "id": "renameByRegex",
           "options": {
             "regex": ".*",
-            "renamePattern": "P${percentile} VM ready latency (s)"
+            "renamePattern": "P${percentile} VMI ready latency (s)"
           }
         }
       ],
@@ -2782,11 +3074,11 @@
               },
               {
                 "color": "#EAB839",
-                "value": 25
+                "value": 60
               },
               {
                 "color": "red",
-                "value": 50
+                "value": 120
               }
             ]
           }
@@ -2795,9 +3087,9 @@
       },
       "gridPos": {
         "h": 5,
-        "w": 8,
-        "x": 8,
-        "y": 58
+        "w": 4,
+        "x": 12,
+        "y": 57
       },
       "id": 64,
       "options": {
@@ -2974,7 +3266,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "VM ready latency"
+              "options": "VMI ready latency"
             },
             "properties": [
               {
@@ -3031,7 +3323,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 63
+        "y": 62
       },
       "id": 41,
       "options": {
@@ -3126,7 +3418,7 @@
           "timeField": "timestamp"
         }
       ],
-      "title": "Total End-to-End provisioning time (DV+VM)",
+      "title": "Total End-to-End provisioning time (DV+VMI)",
       "transformations": [
         {
           "id": "joinByField",
@@ -3175,7 +3467,7 @@
         {
           "id": "calculateField",
           "options": {
-            "alias": "VM ready latency",
+            "alias": "VMI ready latency",
             "binary": {
               "left": {
                 "matcher": {
@@ -3316,7 +3608,7 @@
           {
             "matcher": {
               "id": "byRegexp",
-              "options": ".*VM ready latency.*"
+              "options": ".*VMI ready latency.*"
             },
             "properties": [
               {
@@ -3349,7 +3641,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 71
+        "y": 70
       },
       "id": 83,
       "options": {
@@ -3466,7 +3758,7 @@
           "timeField": "timestamp"
         }
       ],
-      "title": "Total end-to-end provisioning time (DV+VM) (Percentile $percentile)",
+      "title": "Total end-to-end provisioning time (DV+VMI) (Percentile $percentile)",
       "transformations": [
         {
           "id": "joinByField",
@@ -3637,7 +3929,7 @@
           "id": "renameByRegex",
           "options": {
             "regex": ".*VM.*",
-            "renamePattern": "P${percentile} VM ready latency"
+            "renamePattern": "P${percentile} VMI ready latency"
           }
         },
         {
@@ -3732,7 +4024,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 79
+        "y": 78
       },
       "id": 38,
       "options": {
@@ -3891,7 +4183,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 87
+        "y": 86
       },
       "id": 39,
       "options": {
@@ -3955,7 +4247,7 @@
           "timeField": "timestamp"
         }
       ],
-      "title": "VM ready latency per host (Average)",
+      "title": "VMI ready latency per host (Average)",
       "transformations": [
         {
           "id": "calculateField",
@@ -3985,7 +4277,7 @@
         {
           "id": "calculateField",
           "options": {
-            "alias": "VM ready latency",
+            "alias": "VMI ready latency",
             "binary": {
               "left": {
                 "matcher": {
@@ -4105,7 +4397,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 95
+        "y": 94
       },
       "id": 85,
       "options": {
@@ -4180,7 +4472,7 @@
           "timeField": "timestamp"
         }
       ],
-      "title": "VM ready latency per host (Percentile $percentile)",
+      "title": "VMI ready latency per host (Percentile $percentile)",
       "transformations": [
         {
           "id": "calculateField",
@@ -4291,7 +4583,7 @@
           "id": "renameByRegex",
           "options": {
             "regex": ".*VM.*",
-            "renamePattern": "P${percentile} VM ready latency"
+            "renamePattern": "P${percentile} VMI ready latency"
           }
         },
         {
@@ -4314,12 +4606,670 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 103
+        "y": 102
       },
       "id": 72,
       "panels": [],
       "title": "Restart ephemeral VMs",
       "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "elasticsearch",
+        "uid": "${DS_ELASTICSEARCH}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "#EAB839",
+                "value": 120
+              },
+              {
+                "color": "red",
+                "value": 180
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 103
+      },
+      "id": 90,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": false
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "alias": "vmReadyLatency",
+          "bucketAggs": [
+            {
+              "field": "vmiName.keyword",
+              "id": "2",
+              "settings": {
+                "min_doc_count": "1",
+                "order": "desc",
+                "orderBy": "_term",
+                "size": "1000"
+              },
+              "type": "terms"
+            }
+          ],
+          "datasource": {
+            "type": "elasticsearch",
+            "uid": "${DS_ELASTICSEARCH}"
+          },
+          "metrics": [
+            {
+              "field": "vmReadyLatency",
+              "id": "1",
+              "type": "avg"
+            },
+            {
+              "field": "vmiCreatedLatency",
+              "id": "3",
+              "type": "avg"
+            }
+          ],
+          "query": "jobName.keyword:\"start-vms\" AND metricName.keyword:\"vmiLatencyMeasurement\" AND uuid:\"$uuid\"",
+          "refId": "A",
+          "timeField": "timestamp"
+        }
+      ],
+      "title": "Avg VMI ready latency (s)",
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "includeTimeField": false,
+            "mode": "reduceFields",
+            "reducers": [
+              "mean"
+            ]
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "alias": "Avg VMI ready latency",
+            "binary": {
+              "left": {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Average vmReadyLatency"
+                }
+              },
+              "operator": "-",
+              "right": {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Average vmiCreatedLatency"
+                }
+              }
+            },
+            "mode": "binary",
+            "reduce": {
+              "reducer": "sum"
+            }
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "alias": "Avg VMI ready latency (s)",
+            "binary": {
+              "left": {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Avg VMI ready latency"
+                }
+              },
+              "operator": "/",
+              "right": {
+                "fixed": "1000"
+              }
+            },
+            "mode": "binary",
+            "reduce": {
+              "reducer": "sum"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Average vmReadyLatency": true,
+              "Average vmiCreatedLatency": true,
+              "Avg VM Ready Latency": true,
+              "Avg VM ready latency": true,
+              "Avg VMI ready latency": true,
+              "vmiName.keyword": true
+            },
+            "includeByName": {},
+            "indexByName": {},
+            "renameByName": {}
+          }
+        }
+      ],
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "elasticsearch",
+        "uid": "${DS_ELASTICSEARCH}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "#EAB839",
+                "value": 60
+              },
+              {
+                "color": "red",
+                "value": 120
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 103
+      },
+      "id": 91,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": false
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "alias": "Avg DV Ready Latency",
+          "bucketAggs": [
+            {
+              "field": "timestamp",
+              "id": "2",
+              "settings": {
+                "interval": "auto"
+              },
+              "type": "date_histogram"
+            }
+          ],
+          "datasource": {
+            "type": "elasticsearch",
+            "uid": "${DS_ELASTICSEARCH}"
+          },
+          "metrics": [
+            {
+              "field": "dvReadyLatency",
+              "id": "1",
+              "type": "avg"
+            }
+          ],
+          "query": "jobName.keyword:\"start-vms\" AND metricName.keyword:\"dvLatencyMeasurement\" AND uuid:\"$uuid\"",
+          "refId": "A",
+          "timeField": "timestamp"
+        }
+      ],
+      "title": "Avg DV ready latency (s)",
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "includeTimeField": false,
+            "mode": "reduceFields",
+            "reducers": [
+              "mean"
+            ]
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "alias": "Avg DV ready latency (s)",
+            "binary": {
+              "left": {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Avg DV Ready Latency"
+                }
+              },
+              "operator": "/",
+              "right": {
+                "fixed": "1000"
+              }
+            },
+            "mode": "binary",
+            "reduce": {
+              "reducer": "sum"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Avg DV Bound Latency": true,
+              "Avg DV Ready Latency": true,
+              "Avg VM Ready Latency": true
+            },
+            "includeByName": {},
+            "indexByName": {},
+            "renameByName": {}
+          }
+        }
+      ],
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "elasticsearch",
+        "uid": "${DS_ELASTICSEARCH}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "#EAB839",
+                "value": 120
+              },
+              {
+                "color": "red",
+                "value": 180
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 12,
+        "y": 103
+      },
+      "id": 92,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": false
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "alias": "P$percentile VM Ready Latency",
+          "bucketAggs": [
+            {
+              "field": "vmiName.keyword",
+              "id": "2",
+              "settings": {
+                "min_doc_count": "1",
+                "order": "desc",
+                "orderBy": "_term",
+                "size": "1000"
+              },
+              "type": "terms"
+            }
+          ],
+          "datasource": {
+            "type": "elasticsearch",
+            "uid": "${DS_ELASTICSEARCH}"
+          },
+          "hide": false,
+          "metrics": [
+            {
+              "field": "vmReadyLatency",
+              "id": "1",
+              "type": "avg"
+            },
+            {
+              "field": "vmiCreatedLatency",
+              "id": "3",
+              "type": "avg"
+            }
+          ],
+          "query": "jobName.keyword:\"start-vms\" AND metricName.keyword:\"vmiLatencyMeasurement\" AND uuid:\"$uuid\"",
+          "refId": "B",
+          "timeField": "timestamp"
+        }
+      ],
+      "title": "P${percentile} VMI ready latency (s)",
+      "transformations": [
+        {
+          "id": "calculateField",
+          "options": {
+            "alias": "Net_Latency",
+            "binary": {
+              "left": {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Average vmReadyLatency"
+                }
+              },
+              "operator": "-",
+              "right": {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Average vmiCreatedLatency"
+                }
+              }
+            },
+            "mode": "binary",
+            "reduce": {
+              "reducer": "sum"
+            },
+            "replaceFields": true
+          }
+        },
+        {
+          "id": "reduce",
+          "options": {
+            "reducers": [
+              "p50",
+              "p90",
+              "p95",
+              "p99"
+            ]
+          }
+        },
+        {
+          "id": "labelsToFields",
+          "options": {}
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "binary": {
+              "left": {
+                "matcher": {
+                  "id": "byType",
+                  "options": "number"
+                }
+              },
+              "operator": "/",
+              "right": {
+                "fixed": "1000"
+              }
+            },
+            "mode": "binary",
+            "reduce": {
+              "reducer": "sum"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "50th %": true,
+              "90th %": true,
+              "95th %": true,
+              "99th %": true
+            },
+            "includeByName": {},
+            "indexByName": {},
+            "renameByName": {
+              "50th % / 1000": "50",
+              "90th % / 1000": "90",
+              "95th % / 1000": "95",
+              "99th % / 1000": "99"
+            }
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "byVariable": true,
+            "include": {
+              "variable": "$percentile"
+            }
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": ".*",
+            "renamePattern": "P${percentile} VMI ready latency (s)"
+          }
+        }
+      ],
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "elasticsearch",
+        "uid": "${DS_ELASTICSEARCH}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "#EAB839",
+                "value": 60
+              },
+              {
+                "color": "red",
+                "value": 120
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 103
+      },
+      "id": 93,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": false
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "alias": "P$percentile DV Ready Latency",
+          "bucketAggs": [
+            {
+              "field": "timestamp",
+              "id": "2",
+              "settings": {
+                "interval": "auto"
+              },
+              "type": "date_histogram"
+            }
+          ],
+          "datasource": {
+            "type": "elasticsearch",
+            "uid": "${DS_ELASTICSEARCH}"
+          },
+          "hide": false,
+          "metrics": [
+            {
+              "field": "dvReadyLatency",
+              "id": "1",
+              "settings": {
+                "percents": [
+                  "$percentile"
+                ]
+              },
+              "type": "percentiles"
+            }
+          ],
+          "query": "jobName.keyword:\"start-vms\" AND metricName.keyword:\"dvLatencyMeasurement\" AND uuid:\"$uuid\"",
+          "refId": "B",
+          "timeField": "timestamp"
+        }
+      ],
+      "title": "P$percentile DV ready latency (s)",
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "includeTimeField": false,
+            "mode": "reduceFields",
+            "reducers": [
+              "mean"
+            ]
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "alias": "P$percentile VM Ready Latency",
+            "binary": {
+              "left": {
+                "matcher": {
+                  "id": "byType",
+                  "options": "number"
+                }
+              },
+              "operator": "/",
+              "right": {
+                "fixed": "1000"
+              }
+            },
+            "mode": "binary",
+            "reduce": {
+              "reducer": "sum"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "P50 DV Bound Latency": true,
+              "P50 DV Ready Latency": true,
+              "P50 VM Ready Latency": true,
+              "P90 DV Bound Latency": true,
+              "P90 DV Ready Latency": true,
+              "P90 VM Ready Latency": true,
+              "P95 DV Bound Latency": true,
+              "P95 DV Ready Latency": true,
+              "P95 VM Ready Latency": true,
+              "P99 DV Bound Latency": true,
+              "P99 DV Ready Latency": true,
+              "P99 VM Ready Latency": true
+            },
+            "includeByName": {},
+            "indexByName": {},
+            "renameByName": {
+              "Value / 1000": "P$percentile DV ready latency (s)"
+            }
+          }
+        }
+      ],
+      "type": "stat"
     },
     {
       "datasource": {
@@ -4381,7 +5331,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "VM ready latency"
+              "options": "VMI ready latency"
             },
             "properties": [
               {
@@ -4438,7 +5388,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 104
+        "y": 108
       },
       "id": 78,
       "options": {
@@ -4533,7 +5483,7 @@
           "timeField": "timestamp"
         }
       ],
-      "title": "VM ready latency (Average)",
+      "title": "VMI ready latency (Average)",
       "transformations": [
         {
           "id": "joinByField",
@@ -4582,7 +5532,7 @@
         {
           "id": "calculateField",
           "options": {
-            "alias": "VM ready latency",
+            "alias": "VMI ready latency",
             "binary": {
               "left": {
                 "matcher": {
@@ -4731,7 +5681,7 @@
           {
             "matcher": {
               "id": "byRegexp",
-              "options": ".*VM ready latency.*"
+              "options": ".*VMI ready latency.*"
             },
             "properties": [
               {
@@ -4764,7 +5714,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 112
+        "y": 116
       },
       "id": 86,
       "options": {
@@ -4881,7 +5831,7 @@
           "timeField": "timestamp"
         }
       ],
-      "title": "VM ready latency per host (Percentile $percentile)",
+      "title": "VMI ready latency per host (Percentile $percentile)",
       "transformations": [
         {
           "id": "joinByField",
@@ -5052,7 +6002,7 @@
           "id": "renameByRegex",
           "options": {
             "regex": ".*VM.*",
-            "renamePattern": "P${percentile} VM ready latency"
+            "renamePattern": "P${percentile} VMI ready latency"
           }
         },
         {
@@ -5147,7 +6097,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 120
+        "y": 124
       },
       "id": 80,
       "options": {
@@ -5306,7 +6256,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 128
+        "y": 132
       },
       "id": 81,
       "options": {
@@ -5370,7 +6320,7 @@
           "timeField": "timestamp"
         }
       ],
-      "title": "VM ready latency per host (Average)",
+      "title": "VMI ready latency per host (Average)",
       "transformations": [
         {
           "id": "calculateField",
@@ -5400,7 +6350,7 @@
         {
           "id": "calculateField",
           "options": {
-            "alias": "VM ready latency",
+            "alias": "VMI ready latency",
             "binary": {
               "left": {
                 "matcher": {
@@ -5520,7 +6470,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 136
+        "y": 140
       },
       "id": 87,
       "options": {
@@ -5595,7 +6545,7 @@
           "timeField": "timestamp"
         }
       ],
-      "title": "VM ready latency per host (Percentile $percentile)",
+      "title": "VMI ready latency per host (Percentile $percentile)",
       "transformations": [
         {
           "id": "calculateField",
@@ -5706,7 +6656,7 @@
           "id": "renameByRegex",
           "options": {
             "regex": ".*VM.*",
-            "renamePattern": "P${percentile} VM ready latency"
+            "renamePattern": "P${percentile} VMI ready latency"
           }
         },
         {
@@ -5724,27 +6674,32 @@
       "type": "barchart"
     }
   ],
+  "preload": false,
   "schemaVersion": 41,
   "tags": [],
   "templating": {
     "list": [
       {
-        "current": {},
+        "current": {
+          "text": "elasticsearch",
+          "value": "27a45806-e0ef-41ae-a96b-1c4239ce8903"
+        },
         "description": "Elasticsearch datasource used by all panels",
         "includeAll": false,
         "label": "Datasource",
-        "multi": false,
         "name": "DS_ELASTICSEARCH",
         "options": [],
         "query": "elasticsearch",
-        "queryValue": "",
         "refresh": 1,
         "regex": "",
         "type": "datasource"
       },
       {
         "allowCustomValue": false,
-        "current": {},
+        "current": {
+          "text": "31cd421d-82c3-4105-8ab2-59b5ae9a9fc6",
+          "value": "31cd421d-82c3-4105-8ab2-59b5ae9a9fc6"
+        },
         "datasource": {
           "type": "elasticsearch",
           "uid": "${DS_ELASTICSEARCH}"
@@ -5803,7 +6758,6 @@
   "timepicker": {},
   "timezone": "browser",
   "title": "kube-burner-virt-ephemeral-restart-benchmark",
-  "uid": "52cb1ff2-483f-4744-bff2-65afd6d76cf3",
-  "version": 2,
-  "weekStart": ""
+  "uid": "35618639-485d-418f-9d47-4a7782c498ee",
+  "version": 7
 }
