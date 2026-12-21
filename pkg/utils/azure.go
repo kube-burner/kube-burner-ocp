@@ -213,7 +213,7 @@ func vnetOf(subnetID string) string {
 // peer sighting, AllSeen the latest first sighting once every peer has learned the prefix.
 // If any peer query fails the round is reported as an error, since it is not a complete snapshot;
 // sightings from the peers that answered are kept, so no first sighting is lost.
-// Returns an error if all peers have been removed.
+// Returns ErrNoBGPPeers if all peers have been removed.
 func (p *AzureRouteServerProvider) GetRoutes(ctx context.Context) ([]RouteInfo, error) {
 	p.mu.Lock()
 	peers := p.peerConnections
@@ -221,50 +221,24 @@ func (p *AzureRouteServerProvider) GetRoutes(ctx context.Context) ([]RouteInfo, 
 
 	if len(peers) == 0 {
 		log.Infof("All BGP peers have been removed, measurement cannot continue")
-		return nil, fmt.Errorf("no BGP peers available for route queries")
+		return nil, ErrNoBGPPeers
 	}
 
-	var (
-		mu        sync.Mutex
-		wg        sync.WaitGroup
-		current   = map[string]bool{}
-		durations []time.Duration
-		firstErr  error
-	)
-	for _, peer := range peers {
-		wg.Go(func() {
-			start := time.Now()
-			prefixes, err := p.learnedRoutes(ctx, peer)
-			at := time.Now().UTC()
-			mu.Lock()
-			if err != nil {
-				if firstErr == nil {
-					firstErr = err
-				}
-				mu.Unlock()
-				return
-			}
-			for prefix := range prefixes {
-				current[prefix] = true
-			}
-			durations = append(durations, at.Sub(start))
-			mu.Unlock()
-
-			p.mu.Lock()
-			defer p.mu.Unlock()
-			for prefix := range prefixes {
-				p.ribSeen.record(prefix, peer, at)
-			}
-		})
-	}
-	wg.Wait()
-	logQueryDurations("T1/T1.5", durations)
-	if firstErr != nil {
-		return nil, firstErr
-	}
-
+	answers, errs := queryEach("T1/T1.5", peers, nil, func(peer string) (map[string]bool, error) {
+		return p.learnedRoutes(ctx, peer)
+	})
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	current := map[string]bool{}
+	for _, a := range answers {
+		for prefix := range a.prefixes {
+			p.ribSeen.record(prefix, a.member, a.at)
+			current[prefix] = true
+		}
+	}
+	if len(errs) > 0 {
+		return nil, errs[0]
+	}
 	routes := make([]RouteInfo, 0, len(current))
 	for prefix := range current {
 		first, all := p.ribSeen.span(prefix, len(p.peerConnections))
@@ -273,30 +247,19 @@ func (p *AzureRouteServerProvider) GetRoutes(ctx context.Context) ([]RouteInfo, 
 	return routes, nil
 }
 
-// logQueryDurations logs the shortest and longest query of a parallel round. Azure takes its snapshot
-// somewhere within each query, so this bounds how late a detection can be stamped.
-func logQueryDurations(what string, durations []time.Duration) {
-	if len(durations) == 0 {
-		return
-	}
-	log.Debugf("%s: %d queries took %v to %v", what, len(durations),
-		slices.Min(durations).Round(time.Millisecond), slices.Max(durations).Round(time.Millisecond))
-}
-
 // pollEverySecond drives a long-running operation to completion, checking its status every second.
 // PollUntilDone honors the server's Retry-After (often ~10s), which would delay route detection by that much.
 func pollEverySecond[T any](ctx context.Context, poller *azruntime.Poller[T]) (T, error) {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
+	var zero T
 	for !poller.Done() {
 		select {
 		case <-ctx.Done():
-			var zero T
 			return zero, ctx.Err()
 		case <-ticker.C:
 		}
 		if _, err := poller.Poll(ctx); err != nil {
-			var zero T
 			return zero, err
 		}
 	}
@@ -338,46 +301,22 @@ func (p *AzureRouteServerProvider) learnedRoutes(ctx context.Context, peer strin
 // when its own query returns the subnet, so the result does not depend on the slowest NIC in a round.
 // FirstSeen is the earliest NIC sighting; AllSeen is the latest first sighting once every NIC has the subnet.
 func (p *AzureRouteServerProvider) CheckRouteTables(ctx context.Context, subnets []string) (map[string]RouteTableStatus, error) {
-	var (
-		wg        sync.WaitGroup
-		mu        sync.Mutex
-		firstErr  error
-		durations []time.Duration
-	)
-	for _, nic := range p.peerNICs {
-		wg.Go(func() {
-			start := time.Now()
-			prefixes, err := p.effectiveRoutes(ctx, nic)
-			mu.Lock()
-			if err != nil {
-				if firstErr == nil {
-					firstErr = err
-				}
-				mu.Unlock()
-				return
-			}
-			at := time.Now().UTC()
-			durations = append(durations, at.Sub(start))
-			mu.Unlock()
-
-			p.mu.Lock()
-			defer p.mu.Unlock()
-			for _, subnet := range subnets {
-				if prefixes[subnet] {
-					p.nicSeen.record(subnet, nic.Name, at)
-				}
-			}
-		})
-	}
-	wg.Wait()
-	logQueryDurations("T3/T3.5", durations)
-	// Sightings from NICs that answered are kept, so a failed round loses no timestamps
-	if firstErr != nil {
-		return nil, firstErr
-	}
-
+	answers, errs := queryEach("T3/T3.5", p.peerNICs, nil, func(nic *arm.ResourceID) (map[string]bool, error) {
+		return p.effectiveRoutes(ctx, nic)
+	})
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	for _, a := range answers {
+		for _, subnet := range subnets {
+			if a.prefixes[subnet] {
+				p.nicSeen.record(subnet, a.member.Name, a.at)
+			}
+		}
+	}
+	// Sightings from NICs that answered are kept, so a failed round loses no timestamps
+	if len(errs) > 0 {
+		return nil, errs[0]
+	}
 	found := make(map[string]RouteTableStatus, len(subnets))
 	for _, subnet := range subnets {
 		first, all := p.nicSeen.span(subnet, len(p.peerNICs))
@@ -436,8 +375,11 @@ func (p *AzureRouteServerProvider) removePeer(peer string) {
 	}
 }
 
+// ErrNoBGPPeers is returned by GetRoutes once every BGP peer of the Route Server has been deleted.
+var ErrNoBGPPeers = errors.New("no BGP peers available for route queries")
+
 // isResourceNotFound checks if an error is an Azure 404 (resource not found).
 func isResourceNotFound(err error) bool {
 	var respErr *azcore.ResponseError
-	return err != nil && errors.As(err, &respErr) && respErr.StatusCode == 404
+	return errors.As(err, &respErr) && respErr.StatusCode == 404
 }

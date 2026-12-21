@@ -17,6 +17,7 @@ package measurements
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 
 	log "github.com/sirupsen/logrus"
@@ -46,7 +47,7 @@ const (
 // BGPCloudConfiguration named cluster, which is what the BGP Cloud Connector itself uses, otherwise bgp-router=true.
 // It fails if no node matches, since the peer removal could then not remove any peer.
 func ResolveRouterNodeSelector(ctx context.Context, dyn dynamic.Interface, clientSet kubernetes.Interface, override string) (map[string]string, error) {
-	selector, source, err := routerNodeSelector(ctx, dyn, override)
+	selector, source, err := readRouterNodeSelector(ctx, dyn, override)
 	if err != nil {
 		return nil, err
 	}
@@ -63,8 +64,8 @@ func ResolveRouterNodeSelector(ctx context.Context, dyn dynamic.Interface, clien
 	return selector, nil
 }
 
-// routerNodeSelector returns the router node labels and where they came from, without checking any node.
-func routerNodeSelector(ctx context.Context, dyn dynamic.Interface, override string) (selector map[string]string, source string, err error) {
+// readRouterNodeSelector returns the router node labels and where they came from, without checking any node.
+func readRouterNodeSelector(ctx context.Context, dyn dynamic.Interface, override string) (selector map[string]string, source string, err error) {
 	if override != "" {
 		selector, err := parseRouterNodeSelector(override)
 		if err != nil {
@@ -106,11 +107,7 @@ func parseRouterNodeSelector(s string) (map[string]string, error) {
 // removalLabel returns the label the peer removal deletes from a router node: the first key of selector in sorted
 // order, so the choice is stable. Removing any one of the labels makes the node stop matching the selector.
 func removalLabel(selector map[string]string) (key, value string) {
-	keys := make([]string, 0, len(selector))
-	for k := range selector {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
+	keys := slices.Sorted(maps.Keys(selector))
 	if len(keys) == 0 {
 		return "", ""
 	}

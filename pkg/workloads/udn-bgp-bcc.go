@@ -164,12 +164,12 @@ func NewUdnBgpBCC(wh *workloads.WorkloadHelper, variant string) *cobra.Command {
 	}
 	cmd.Flags().IntVar(&iterations, "iterations", 10, fmt.Sprintf("%v iterations", variant))
 	cmd.Flags().StringVar(&pingProtocolFlag, "ping-protocol", string(measurements.PingICMP), "Protocol used to probe each pod's reachability (T5): icmp (ICMP echo) or udp (UDP echo to port 9999, adds a udp-echo container to the pods)")
-	cmd.Flags().IntVar(&pingIntervalMs, "ping-interval", 100, "Optional: milliseconds between probes of a pod that has not answered yet (T5). Probes run on a fixed schedule and a probe with no reply takes up to 1s, so spacing is never below ~1s")
+	cmd.Flags().IntVar(&pingIntervalMs, "ping-interval", 100, "Optional: milliseconds between probes of a pod that has not answered yet (T5, T6). Probes run on a fixed schedule, but an unanswered probe waits 1s, so an unreachable pod is probed about once per second")
 	cmd.Flags().StringSliceVar(&metricsProfiles, "metrics-profile", []string{"metrics.yml"}, "Comma separated list of metrics profiles to use")
 	cmd.Flags().StringVar(&cloudProvider, "cloud-provider", "aws", "Cloud provider: aws or azure")
 	cmd.Flags().BoolVar(&enablePeerRemoval, "enable-peer-removal", false, "After every pod's T5 probes ended, remove the router node label from one node, so its BGP peer is deleted from the Azure Route Server, and measure until every pod that answered T5 answers again (T6). Pods that never answered T5 are left out. The label is not restored")
 	cmd.Flags().StringVar(&peerRemovalSelector, "peer-removal-selector", "", "Labels of the BGP router nodes for --enable-peer-removal, as key=value[,key=value]. Default: spec.routerNodeSelector of the BGPCloudConfiguration named cluster, or bgp-router=true if it cannot be read")
-	cmd.Flags().IntVar(&peerRemovalDelayS, "peer-removal-delay", 30, "Seconds to wait after baseline T5 before removing a BGP peer (only used with --enable-peer-removal)")
+	cmd.Flags().IntVar(&peerRemovalDelayS, "peer-removal-delay", 30, "Seconds to wait, once every pod's T5 probes ended, before removing a BGP peer (only used with --enable-peer-removal)")
 
 	// AWS-specific flags
 	cmd.Flags().StringVar(&awsRegion, "aws-region", "", "[AWS] AWS region containing the Route Server")
